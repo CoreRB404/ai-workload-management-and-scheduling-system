@@ -55,6 +55,7 @@ $routes->group('admin', function($routes) {
     $routes->get('edit-schedule/(:num)', 'AdminController::editSchedule/$1');
     $routes->post('edit-schedule/(:num)', 'AdminController::editSchedule/$1');
     $routes->get('delete-schedule/(:num)', 'AdminController::deleteSchedule/$1');
+    $routes->get('export-schedules', 'AdminController::exportSchedules');
     
     // Reports
     $routes->get('reports', 'AdminController::reports');

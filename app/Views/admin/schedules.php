@@ -16,6 +16,7 @@
 			</div>
 		</div>
 		<a href="<?= base_url('admin/add-schedule') ?>" class="btn btn-gradient px-4 py-2 fw-bold"><i class="fas fa-plus me-2"></i>Add Schedule</a>
+		<a href="<?= base_url('admin/export-schedules') ?>" class="btn btn-success px-4 py-2 fw-bold ms-2"><i class="fas fa-file-excel me-2"></i>Export XLSX</a>
 	</div>
 
 	<!-- Schedule Summary -->

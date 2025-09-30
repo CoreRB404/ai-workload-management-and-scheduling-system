@@ -7,6 +7,8 @@ use App\Models\TeacherModel;
 use App\Models\ClassModel;
 use App\Models\RoomModel;
 use App\Models\ScheduleModel;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
 class AdminController extends BaseController
 {
@@ -581,5 +583,32 @@ class AdminController extends BaseController
         }
 
         return $workloads;
+    }
+
+    public function exportSchedules()
+    {
+        $authCheck = $this->requireRole('admin');
+        if ($authCheck) return $authCheck;
+
+        $schedules = $this->scheduleModel->getCompleteSchedule();
+        $spreadsheet = new Spreadsheet();
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->fromArray(['Class', 'Teacher', 'Room', 'Day', 'Time', 'Status'], NULL, 'A1');
+        $row = 2;
+        foreach ($schedules as $schedule) {
+            $sheet->setCellValue('A' . $row, $schedule['class_name']);
+            $sheet->setCellValue('B' . $row, $schedule['teacher_name']);
+            $sheet->setCellValue('C' . $row, $schedule['room_name']);
+            $sheet->setCellValue('D' . $row, $schedule['day_of_week']);
+            $sheet->setCellValue('E' . $row, $schedule['time_slot']);
+            $sheet->setCellValue('F' . $row, $schedule['status']);
+            $row++;
+        }
+        header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        header('Content-Disposition: attachment;filename="schedules.xlsx"');
+        header('Cache-Control: max-age=0');
+        $writer = new Xlsx($spreadsheet);
+        $writer->save('php://output');
+        exit;
     }
 }
