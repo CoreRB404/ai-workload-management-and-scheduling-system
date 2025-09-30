@@ -1,48 +1,99 @@
 <?= $this->extend('layouts/main') ?>
 
 <?= $this->section('content') ?>
-<div class="fade-in">
-<div class="row">
-    <!-- Statistics Cards -->
-    <div class="col-xl-3 col-md-6 mb-4">
-        <div class="glass-card text-center p-4 mb-3">
-            <div class="mb-2"><i class="fas fa-chalkboard-teacher fa-2x text-primary"></i></div>
+<style>
+    body {
+        background: linear-gradient(120deg, #e0e7ff 0%, #f8fafc 100%);
+    }
+    .hero-header {
+        background: linear-gradient(90deg, #6366f1 60%, #38bdf8 100%);
+        color: #fff;
+        border-radius: 1.5rem;
+        box-shadow: 0 8px 32px rgba(99,102,241,0.08);
+        padding: 2.5rem 2rem 2rem 2rem;
+        margin-bottom: 2.5rem;
+        position: relative;
+        overflow: hidden;
+    }
+    .hero-avatar {
+        width: 80px;
+        height: 80px;
+        border-radius: 50%;
+        object-fit: cover;
+        border: 4px solid #fff;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+        margin-right: 1.5rem;
+    }
+    .glass-card {
+        background: rgba(255,255,255,0.85);
+        border-radius: 1.25rem;
+        box-shadow: 0 4px 24px rgba(99,102,241,0.07);
+        border: 1px solid #e0e7ff;
+        transition: box-shadow 0.2s;
+    }
+    .glass-card:hover {
+        box-shadow: 0 8px 32px rgba(99,102,241,0.13);
+    }
+    .stat-card .icon {
+        font-size: 2.2rem;
+        margin-bottom: 0.5rem;
+    }
+    .stat-card {
+        min-height: 140px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+    }
+    .table thead th {
+        background: #f1f5f9;
+        border-top: none;
+    }
+</style>
+<div class="hero-header d-flex align-items-center mb-5">
+    <img src="https://ui-avatars.com/api/?name=<?= urlencode(session('name') ?? 'Admin') ?>&background=6366f1&color=fff&size=128" class="hero-avatar shadow" alt="Avatar">
+    <div>
+        <h1 class="fw-bold mb-1" style="letter-spacing: -1px;">Welcome, <?= esc(session('name') ?? 'Admin') ?>!</h1>
+        <div class="fs-5 fw-light">Empowering your administration with smart scheduling and insights.</div>
+    </div>
+</div>
+<div class="row mb-4 g-4">
+    <div class="col-md-3 mb-3">
+        <div class="glass-card stat-card text-center p-4">
+            <div class="icon"><i class="fas fa-chalkboard-teacher text-primary"></i></div>
             <div class="fw-bold text-muted">Teachers</div>
-            <div class="display-6 fw-bold text-primary"><?= $stats['total_teachers'] ?></div>
+            <div class="fs-4 fw-bold text-primary"><?= $stats['total_teachers'] ?></div>
         </div>
     </div>
-    <div class="col-xl-3 col-md-6 mb-4">
-        <div class="glass-card text-center p-4 mb-3">
-            <div class="mb-2"><i class="fas fa-book fa-2x text-info"></i></div>
+    <div class="col-md-3 mb-3">
+        <div class="glass-card stat-card text-center p-4">
+            <div class="icon"><i class="fas fa-book text-info"></i></div>
             <div class="fw-bold text-muted">Classes</div>
-            <div class="display-6 fw-bold text-info"><?= $stats['total_classes'] ?></div>
+            <div class="fs-4 fw-bold text-info"><?= $stats['total_classes'] ?></div>
         </div>
     </div>
-    <div class="col-xl-3 col-md-6 mb-4">
-        <div class="glass-card text-center p-4 mb-3">
-            <div class="mb-2"><i class="fas fa-door-open fa-2x text-success"></i></div>
+    <div class="col-md-3 mb-3">
+        <div class="glass-card stat-card text-center p-4">
+            <div class="icon"><i class="fas fa-door-open text-success"></i></div>
             <div class="fw-bold text-muted">Rooms</div>
-            <div class="display-6 fw-bold text-success"><?= $stats['total_rooms'] ?></div>
+            <div class="fs-4 fw-bold text-success"><?= $stats['total_rooms'] ?></div>
         </div>
     </div>
-    <div class="col-xl-3 col-md-6 mb-4">
-        <div class="glass-card text-center p-4 mb-3">
-            <div class="mb-2"><i class="fas fa-calendar-alt fa-2x text-warning"></i></div>
+    <div class="col-md-3 mb-3">
+        <div class="glass-card stat-card text-center p-4">
+            <div class="icon"><i class="fas fa-calendar-alt text-warning"></i></div>
             <div class="fw-bold text-muted">Schedules</div>
-            <div class="display-6 fw-bold text-warning"><?= $stats['total_schedules'] ?></div>
+            <div class="fs-4 fw-bold text-warning"><?= $stats['total_schedules'] ?></div>
         </div>
     </div>
 </div>
-
-<div class="row">
-    <!-- Schedule Statistics Chart -->
+<div class="row g-4">
     <div class="col-lg-6 mb-4">
         <div class="glass-card p-4 mb-3">
             <div class="fw-bold mb-2"><i class="fas fa-chart-pie me-2 text-primary"></i>Schedule Distribution</div>
             <canvas id="scheduleChart"></canvas>
         </div>
     </div>
-    <!-- Daily Schedule Distribution -->
     <div class="col-lg-6 mb-4">
         <div class="glass-card p-4 mb-3">
             <div class="fw-bold mb-2"><i class="fas fa-chart-bar me-2 text-info"></i>Weekly Schedule Distribution</div>
@@ -50,9 +101,7 @@
         </div>
     </div>
 </div>
-
-<div class="row">
-    <!-- Unscheduled Classes -->
+<div class="row g-4">
     <div class="col-lg-6 mb-4">
         <div class="glass-card p-4 mb-3">
             <div class="d-flex justify-content-between align-items-center mb-3">
@@ -85,7 +134,6 @@
             <?php endif; ?>
         </div>
     </div>
-    <!-- Recent Schedule Activity -->
     <div class="col-lg-6 mb-4">
         <div class="glass-card p-4 mb-3">
             <div class="fw-bold mb-3"><i class="fas fa-clock me-2 text-info"></i>Recent Schedule Activity</div>
@@ -118,8 +166,6 @@
         </div>
     </div>
 </div>
-
-<!-- Quick Actions -->
 <div class="row">
     <div class="col-12">
         <div class="glass-card p-4 mb-3">
@@ -152,7 +198,6 @@
             </div>
         </div>
     </div>
-</div>
 </div>
 <?= $this->endSection() ?>
 

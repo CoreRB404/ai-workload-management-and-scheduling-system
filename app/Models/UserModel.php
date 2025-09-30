@@ -15,10 +15,7 @@ class UserModel extends Model
     protected $allowedFields = ['name', 'email', 'password', 'role'];
 
     // Dates
-    protected $useTimestamps = true;
-    protected $dateFormat = 'datetime';
-    protected $createdField = 'created_at';
-    protected $updatedField = 'updated_at';
+    protected $useTimestamps = false;
 
     // Validation
     protected $validationRules = [

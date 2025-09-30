@@ -56,6 +56,10 @@ $routes->group('admin', function($routes) {
     $routes->post('edit-schedule/(:num)', 'AdminController::editSchedule/$1');
     $routes->get('delete-schedule/(:num)', 'AdminController::deleteSchedule/$1');
     $routes->get('export-schedules', 'AdminController::exportSchedules');
+
+    // Workload Balancing
+    $routes->get('balance-workload', 'AdminController::balanceTeacherWorkload');
+    $routes->post('balance-workload', 'AdminController::balanceTeacherWorkload');
     
     // Reports
     $routes->get('reports', 'AdminController::reports');

@@ -6,6 +6,7 @@ use CodeIgniter\Model;
 
 class TeacherModel extends Model
 {
+    protected $useTimestamps = false;
     protected $table = 'teachers';
     protected $primaryKey = 'teacher_id';
     protected $useAutoIncrement = true;

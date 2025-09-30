@@ -12,6 +12,54 @@ use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
 class AdminController extends BaseController
 {
+    /**
+     * Automatically balance the workload among teachers by reassigning classes.
+     * After balancing, redirects back to the schedule generation page with a success message.
+     */
+    public function balanceTeacherWorkload()
+    {
+        $teacherModel = new \App\Models\TeacherModel();
+        $scheduleModel = new \App\Models\ScheduleModel();
+        $classModel = new \App\Models\ClassModel();
+
+        // Get all teachers and classes
+        $teachers = $teacherModel->findAll();
+        $classes = $classModel->findAll();
+
+        $numTeachers = count($teachers);
+        $numClasses = count($classes);
+        if ($numTeachers === 0 || $numClasses === 0) {
+            return redirect()->to('/admin/generate-schedule')->with('error', 'No teachers or classes found.');
+        }
+
+        // Calculate ideal workload (classes per teacher)
+        $idealLoad = intdiv($numClasses, $numTeachers);
+        $extra = $numClasses % $numTeachers;
+
+        // Clear all current schedules
+        $scheduleModel->truncate();
+
+        // Assign classes to teachers in round-robin fashion
+        $assignments = [];
+        $teacherIndex = 0;
+        foreach ($classes as $class) {
+            $teacherId = $teachers[$teacherIndex]['teacher_id'];
+            $assignments[] = [
+                'teacher_id' => $teacherId,
+                'class_id' => $class['class_id'],
+            ];
+            $teacherIndex = ($teacherIndex + 1) % $numTeachers;
+        }
+
+        // Insert new schedule
+        foreach ($assignments as $assignment) {
+            $scheduleModel->insert($assignment);
+        }
+
+        // Optionally, you can re-run AI insights here if needed
+        session()->setFlashdata('success', 'Workload balanced successfully.');
+        return redirect()->to('/admin/generate-schedule');
+    }
     // --- ADD TEACHER ---
     public function addTeacher()
     {
@@ -382,7 +430,8 @@ class AdminController extends BaseController
                 'teacher_id' => $this->request->getPost('teacher_id'),
                 'room_id' => $this->request->getPost('room_id'),
                 'day_of_week' => $this->request->getPost('day_of_week'),
-                'time_slot' => $this->request->getPost('time_slot')
+                'time_slot' => $this->request->getPost('time_slot'),
+                'status' => 'MANUAL_ADJUSTED'
             ];
             if ($this->scheduleModel->insert($data)) {
                 session()->setFlashdata('success', 'Schedule added successfully!');
@@ -525,6 +574,14 @@ class AdminController extends BaseController
                 $detailsHtml .= '</ul></div>';
             }
 
+            // Find unscheduled teachers
+            $allTeachers = $this->teacherModel->getAllTeachersWithUsers();
+            $scheduledTeacherIds = $this->scheduleModel->select('teacher_id')->distinct()->findColumn('teacher_id');
+            $unscheduledTeachers = array_filter($allTeachers, function($teacher) use ($scheduledTeacherIds) {
+                return !in_array($teacher['teacher_id'], $scheduledTeacherIds);
+            });
+            session()->setFlashdata('unscheduled_teachers', $unscheduledTeachers);
+
             if ($result['success']) {
                 $message = $result['message'] . " Scheduled {$result['scheduled']} out of {$result['total_classes']} classes.";
                 if (!empty($result['conflicts'])) {
@@ -540,12 +597,63 @@ class AdminController extends BaseController
             return redirect()->to('/admin/generate-schedule');
         }
 
-        $data = [
+        // Analyze teacher load if requested
+        $analyzeLoad = $this->request->getGet('analyze_load');
+        $overloaded = $underloaded = $unscheduled = [];
+    $ai_sentence = '';
+    $ai_suggestion = '';
+        if ($analyzeLoad) {
+            $allTeachers = $this->teacherModel->getAllTeachersWithUsers();
+            $scheduledTeacherIds = $this->scheduleModel->select('teacher_id')->distinct()->findColumn('teacher_id');
+            foreach ($allTeachers as $teacher) {
+                $workload = $this->teacherModel->getTeacherWorkload($teacher['teacher_id']);
+                $max = $teacher['max_hours_per_week'] ?? 20;
+                if (!in_array($teacher['teacher_id'], $scheduledTeacherIds)) {
+                    $unscheduled[] = $teacher;
+                } elseif ($workload > $max) {
+                    $overloaded[] = array_merge($teacher, ['workload' => $workload, 'max' => $max]);
+                } elseif ($workload < $max * 0.5) {
+                    $underloaded[] = array_merge($teacher, ['workload' => $workload, 'max' => $max]);
+                }
+            }
+            // Compose AI summary sentence and specific suggestions
+            if (count($overloaded) === 0 && count($underloaded) === 0 && count($unscheduled) === 0) {
+                $ai_sentence = "All teachers are optimally scheduled. Great job!";
+                $ai_suggestion = "No action needed.";
+            } else {
+                $parts = [];
+                $suggestions = [];
+                if (count($overloaded) > 0) {
+                    $parts[] = count($overloaded) . " teacher(s) are overloaded";
+                    $names = array_map(function($t){ return $t['name']; }, $overloaded);
+                    $suggestions[] = "Overloaded: " . implode(', ', $names) . ". Consider redistributing classes from these teachers to those with lighter workloads.";
+                }
+                if (count($underloaded) > 0) {
+                    $parts[] = count($underloaded) . " teacher(s) are underloaded";
+                    $names = array_map(function($t){ return $t['name']; }, $underloaded);
+                    $suggestions[] = "Underloaded: " . implode(', ', $names) . ". Assign more classes to these teachers to utilize their available hours.";
+                }
+                if (count($unscheduled) > 0) {
+                    $parts[] = count($unscheduled) . " teacher(s) are not scheduled";
+                    $names = array_map(function($t){ return $t['name']; }, $unscheduled);
+                    $suggestions[] = "Unscheduled: " . implode(', ', $names) . ". Assign classes to these teachers to ensure everyone has a fair workload.";
+                }
+                $ai_sentence = "AI Insight: " . implode(", ", $parts) . ". Please review the assignments for better balance.";
+                $ai_suggestion = "AI Suggestion: " . implode(' ', $suggestions);
+            }
+        }
+    $data = [
             'title' => 'Generate AI Schedule',
             'showSidebar' => true,
             'unscheduled_classes' => $this->classModel->getUnscheduledClasses(),
             'total_teachers' => $this->teacherModel->countAllResults(),
-            'total_rooms' => $this->roomModel->countAllResults()
+            'total_rooms' => $this->roomModel->countAllResults(),
+            'analyze_load' => $analyzeLoad,
+            'overloaded_teachers' => $overloaded,
+            'underloaded_teachers' => $underloaded,
+            'unscheduled_teachers' => $unscheduled,
+            'ai_sentence' => $ai_sentence,
+            'ai_suggestion' => $ai_suggestion
         ];
         return view('admin/generate_schedule', $data);
     }
