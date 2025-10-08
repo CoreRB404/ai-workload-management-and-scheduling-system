@@ -29,6 +29,12 @@
     </a>
 </li>
 <li class="nav-item">
+    <a class="nav-link" href="<?= base_url('admin/sections') ?>">
+        <i class="fas fa-users me-2"></i>
+        Sections
+    </a>
+</li>
+<li class="nav-item">
     <a class="nav-link" href="<?= base_url('admin/reports') ?>">
         <i class="fas fa-chart-bar me-2"></i>
         Reports

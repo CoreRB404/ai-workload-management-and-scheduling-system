@@ -106,10 +106,10 @@
                         <tbody>
                             <?php foreach ($schedule as $class): ?>
                             <tr>
-                                <td><span class="badge bg-primary bg-opacity-10 text-primary"><?= esc($class['day_of_week']) ?></span></td>
+                                <td><span class="badge bg-primary text-white"><?= esc($class['day_of_week']) ?></span></td>
                                 <td><?= esc($class['time_slot']) ?></td>
                                 <td><?= esc($class['class_name']) ?></td>
-                                <td><span class="badge bg-success bg-opacity-10 text-success"><?= esc($class['room_name']) ?></span></td>
+                                <td><span class="badge bg-success text-white"><?= esc($class['room_name']) ?></span></td>
                             </tr>
                             <?php endforeach; ?>
                         </tbody>

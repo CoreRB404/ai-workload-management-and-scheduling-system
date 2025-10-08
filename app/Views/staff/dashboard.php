@@ -1,6 +1,39 @@
 <?= $this->extend('layouts/main') ?>
 
 <?= $this->section('content') ?>
+
+<style>
+.bg-gradient {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+}
+.schedule-row {
+    transition: all 0.2s ease;
+    border-left: 3px solid transparent;
+}
+.schedule-row:hover {
+    background-color: #f8f9fa;
+    border-left-color: #6366f1;
+    transform: translateX(2px);
+}
+.card {
+    border: none;
+    border-radius: 12px;
+    overflow: hidden;
+}
+.card-header.bg-gradient {
+    border: none;
+}
+.table th {
+    font-size: 0.85rem;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+.badge {
+    font-size: 0.75rem;
+    padding: 0.4rem 0.8rem;
+}
+</style>
+
 <div class="row">
     <!-- Statistics Cards -->
     <div class="col-xl-3 col-md-6 mb-4">
@@ -71,46 +104,80 @@
 <div class="row">
     <!-- Today's Schedule -->
     <div class="col-lg-8 mb-4">
-        <div class="card">
-            <div class="card-header">
-                <i class="fas fa-calendar-day me-2"></i>Today's Class Schedule - <?= date('l, M d, Y') ?>
+        <div class="card shadow-sm border-0">
+            <div class="card-header bg-gradient text-white">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <i class="fas fa-calendar-day me-2"></i>Today's Class Schedule
+                        <small class="d-block opacity-75"><?= date('l, M d, Y') ?></small>
+                    </div>
+                    <span class="badge bg-light text-dark"><?= count($todays_schedule) ?> classes</span>
+                </div>
             </div>
-            <div class="card-body">
+            <div class="card-body p-0">
                 <?php if (empty($todays_schedule)): ?>
-                    <div class="text-center text-muted py-4">
-                        <i class="fas fa-calendar-times fa-3x mb-3"></i>
-                        <p>No classes scheduled for today</p>
+                    <div class="text-center text-muted py-5">
+                        <i class="fas fa-calendar-times fa-4x mb-3 text-muted"></i>
+                        <h5 class="text-muted">No Classes Today</h5>
+                        <p class="text-muted">Enjoy your day off or use this time for preparation!</p>
                     </div>
                 <?php else: ?>
                     <div class="table-responsive">
-                        <table class="table table-hover">
-                            <thead>
+                        <table class="table table-hover mb-0">
+                            <thead class="bg-light">
                                 <tr>
-                                    <th>Time</th>
-                                    <th>Class</th>
-                                    <th>Teacher</th>
-                                    <th>Room</th>
-                                    <th>Status</th>
+                                    <th class="border-0 fw-bold text-dark px-4 py-3">Time</th>
+                                    <th class="border-0 fw-bold text-dark px-4 py-3">Class Details</th>
+                                    <th class="border-0 fw-bold text-dark px-4 py-3">Teacher</th>
+                                    <th class="border-0 fw-bold text-dark px-4 py-3">Room</th>
+                                    <th class="border-0 fw-bold text-dark px-4 py-3">Status</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 <?php foreach ($todays_schedule as $schedule): ?>
-                                <tr>
-                                    <td><span class="badge bg-primary"><?= $schedule['time_slot'] ?></span></td>
-                                    <td>
-                                        <strong><?= esc($schedule['class_name']) ?></strong><br>
-                                        <small class="text-muted"><?= esc($schedule['subject']) ?></small>
+                                <tr class="schedule-row">
+                                    <td class="px-4 py-3">
+                                        <span class="badge bg-primary text-white px-3 py-2">
+                                            <i class="fas fa-clock me-1"></i><?= $schedule['time_slot'] ?>
+                                        </span>
                                     </td>
-                                    <td><?= esc($schedule['teacher_name']) ?></td>
-                                    <td>
-                                        <i class="fas fa-door-open me-1"></i>
-                                        <?= esc($schedule['room_name']) ?>
+                                    <td class="px-4 py-3">
+                                        <div class="d-flex align-items-center">
+                                            <div class="bg-info bg-opacity-10 rounded p-2 me-3">
+                                                <i class="fas fa-chalkboard text-info"></i>
+                                            </div>
+                                            <div>
+                                                <div class="fw-bold text-dark"><?= esc($schedule['class_name']) ?></div>
+                                                <small class="text-muted"><?= esc($schedule['subject']) ?></small>
+                                            </div>
+                                        </div>
                                     </td>
-                                    <td>
+                                    <td class="px-4 py-3">
+                                        <div class="d-flex align-items-center">
+                                            <div class="bg-secondary bg-opacity-10 rounded-circle p-2 me-2" style="width: 35px; height: 35px;">
+                                                <i class="fas fa-user text-secondary small"></i>
+                                            </div>
+                                            <span class="fw-medium"><?= esc($schedule['teacher_name']) ?></span>
+                                        </div>
+                                    </td>
+                                    <td class="px-4 py-3">
+                                        <span class="badge bg-success text-white border">
+                                            <i class="fas fa-door-open me-1"></i><?= esc($schedule['room_name']) ?>
+                                        </span>
+                                    </td>
+                                    <td class="px-4 py-3">
                                         <?php if ($schedule['status'] === 'AI_ASSIGNED'): ?>
-                                            <span class="badge bg-success">Active</span>
+                                            <span class="badge bg-success text-white px-3 py-2">
+                                                <i class="fas fa-robot me-1"></i>AI Assigned
+                                            </span>
+                                        <?php elseif ($schedule['status'] === 'MANUAL_ADJUSTED'): ?>
+                                            <span class="badge bg-warning text-dark px-3 py-2">
+                                                <i class="fas fa-hand-paper me-1"></i>Manual
+                                            </span>
                                         <?php else: ?>
-                                            <span class="badge bg-warning">Manual</span>
+                                            <span class="badge bg-secondary text-white px-3 py-2">
+                                                <i class="fas fa-check me-1"></i>Active
+                                            </span>
                                         <?php endif; ?>
                                     </td>
                                 </tr>

@@ -12,13 +12,14 @@ class ScheduleModel extends Model
     protected $returnType = 'array';
     protected $useSoftDeletes = false;
     protected $protectFields = true;
-    protected $allowedFields = ['class_id', 'teacher_id', 'room_id', 'day_of_week', 'time_slot', 'status'];
+    protected $allowedFields = ['class_id', 'teacher_id', 'room_id', 'section_id', 'day_of_week', 'time_slot', 'status'];
 
     // Validation
     protected $validationRules = [
         'class_id' => 'required|integer',
         'teacher_id' => 'required|integer',
         'room_id' => 'required|integer',
+        'section_id' => 'permit_empty|integer',
         'day_of_week' => 'required|in_list[Monday,Tuesday,Wednesday,Thursday,Friday,Saturday]',
         'time_slot' => 'required|max_length[50]',
         'status' => 'permit_empty|in_list[AI_ASSIGNED,MANUAL_ADJUSTED]'
@@ -31,11 +32,16 @@ class ScheduleModel extends Model
     public function getCompleteSchedule($teacherId = null, $dayOfWeek = null)
     {
         $builder = $this->db->table('schedules s');
-        $builder->select('s.*, c.class_name, c.subject, t.user_id, u.name as teacher_name, r.room_name, r.type as room_type');
+        $builder->select('s.schedule_id, s.class_id, s.teacher_id, s.room_id, s.section_id, s.day_of_week, s.time_slot, s.status,
+                          c.class_name, c.subject, 
+                          t.user_id, u.name as teacher_name, 
+                          r.room_name, r.type as room_type, 
+                          sec.section_code, sec.year_level, sec.course, sec.section_letter');
         $builder->join('classes c', 'c.class_id = s.class_id');
         $builder->join('teachers t', 't.teacher_id = s.teacher_id');
         $builder->join('users u', 'u.user_id = t.user_id');
         $builder->join('rooms r', 'r.room_id = s.room_id');
+        $builder->join('sections sec', 'sec.section_id = s.section_id', 'left');
         
         if ($teacherId) {
             $builder->where('s.teacher_id', $teacherId);
@@ -46,7 +52,28 @@ class ScheduleModel extends Model
         }
         
         $builder->orderBy('s.day_of_week, s.time_slot');
-        return $builder->get()->getResultArray();
+        $results = $builder->get()->getResultArray();
+        
+        // Debug the results
+        $debugInfo = [];
+        foreach ($results as &$row) {
+            // Keep a separate debug array to avoid modifying the main results
+            $debugInfo[] = [
+                'schedule_id' => $row['schedule_id'],
+                'section_id' => $row['section_id'] ?? 'null',
+                'section_code' => $row['section_code'] ?? 'null'
+            ];
+            
+            // Ensure section_code is set to something meaningful if null
+            if (!isset($row['section_code']) || empty($row['section_code'])) {
+                $row['section_code'] = 'Not Assigned';
+            }
+        }
+        
+        // You could log this debug info if needed
+        // file_put_contents('schedule_debug.log', print_r($debugInfo, true), FILE_APPEND);
+        
+        return $results;
     }
 
     // Get teacher's schedule

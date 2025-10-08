@@ -5,21 +5,17 @@
 	<div class="glass-card mb-4 p-4">
 <!-- Analyze/Balance/Suggest Buttons -->
 <div class="mb-4 text-end d-flex flex-wrap gap-2 justify-content-end">
-	<form method="get" action="" class="d-inline">
+	<form method="get" action="<?= base_url('admin/generate-schedule') ?>" class="d-inline">
 		<button type="submit" name="analyze_load" value="1" class="btn btn-outline-primary btn-lg fw-bold">
 			<i class="fas fa-search me-2"></i>Analyze Teacher Load
 		</button>
 	</form>
-	<button type="button" class="btn btn-warning btn-lg fw-bold" onclick="document.getElementById('manual-suggestion').classList.toggle('d-none')">
-		<i class="fas fa-lightbulb me-2"></i>Show Manual Balancing Suggestions
-	</button>
-</div>
-<!-- Manual Suggestion Section (hidden by default) -->
-<div id="manual-suggestion" class="alert alert-warning d-none mb-4">
-	<strong>Manual Balancing Suggestions:</strong>
-	<div class="mb-0">
-		<?= !empty($ai_suggestion) ? esc($ai_suggestion) : 'No specific suggestions at this time.' ?>
-	</div>
+	<form method="post" action="<?= base_url('admin/balance-workload') ?>" class="d-inline">
+		<button type="button" class="btn btn-success btn-lg fw-bold" onclick="showBalancePreview()">
+			<i class="fas fa-balance-scale me-2"></i>Balance Workload
+		</button>
+		<input type="hidden" name="confirm_balance" id="confirm_balance" value="0">
+	</form>
 </div>
 <?php if (!empty($analyze_load)): ?>
 	<?php if (!empty($ai_sentence)): ?>
@@ -52,7 +48,9 @@
 				<?php foreach ($overloaded_teachers as $teacher): ?>
 					<li class="list-group-item bg-transparent">
 						<span class="fw-bold text-dark"><?= esc($teacher['name']) ?></span>
-						<span class="badge bg-danger bg-opacity-10 text-danger ms-2">Workload: <?= esc($teacher['workload']) ?> / Max: <?= esc($teacher['max']) ?> hrs</span>
+						<span class="badge bg-danger bg-opacity-10 text-danger ms-2">
+							Workload: <?= esc($teacher['workload']) ?> / Max: <?= esc($teacher['max']) ?> hrs
+						</span>
 					</li>
 				<?php endforeach; ?>
 			</ul>
@@ -65,7 +63,9 @@
 				<?php foreach ($underloaded_teachers as $teacher): ?>
 					<li class="list-group-item bg-transparent">
 						<span class="fw-bold text-dark"><?= esc($teacher['name']) ?></span>
-						<span class="badge bg-info bg-opacity-10 text-info ms-2">Workload: <?= esc($teacher['workload']) ?> / Max: <?= esc($teacher['max']) ?> hrs</span>
+						<span class="badge bg-info bg-opacity-10 text-info ms-2">
+							Workload: <?= esc($teacher['workload']) ?> / Max: <?= esc($teacher['max']) ?> hrs
+						</span>
 					</li>
 				<?php endforeach; ?>
 			</ul>
@@ -133,4 +133,102 @@
 		</ul>
 	</div>
 <?php endif; ?>
+
+<!-- Balance Workload Preview Modal -->
+<div class="modal fade" id="balancePreviewModal" tabindex="-1" aria-labelledby="balancePreviewModalLabel" aria-hidden="true">
+	<div class="modal-dialog modal-lg">
+		<div class="modal-content">
+			<div class="modal-header bg-primary text-white">
+				<h5 class="modal-title" id="balancePreviewModalLabel">
+					<i class="fas fa-balance-scale me-2"></i>Balance Workload Preview
+				</h5>
+				<button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+			</div>
+			<div class="modal-body">
+				<div id="balancePreviewContent">
+					<div class="text-center">
+						<div class="spinner-border text-primary" role="status">
+							<span class="visually-hidden">Loading...</span>
+						</div>
+						<p class="mt-2">Analyzing workload distribution...</p>
+					</div>
+				</div>
+			</div>
+			<div class="modal-footer">
+				<button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+					<i class="fas fa-times me-2"></i>Cancel
+				</button>
+				<button type="button" class="btn btn-success" onclick="confirmBalance()">
+					<i class="fas fa-check me-2"></i>Proceed with Balance
+				</button>
+			</div>
+		</div>
+	</div>
+</div>
+
+<script>
+function showBalancePreview() {
+	// Show the modal
+	const modal = new bootstrap.Modal(document.getElementById('balancePreviewModal'));
+	modal.show();
+	
+	// Fetch balance preview data
+	fetch('<?= base_url('admin/balance-workload-preview') ?>')
+		.then(response => response.json())
+		.then(data => {
+			displayBalancePreview(data);
+		})
+		.catch(error => {
+			document.getElementById('balancePreviewContent').innerHTML = 
+				'<div class="alert alert-danger"><i class="fas fa-exclamation-triangle me-2"></i>Error loading preview data.</div>';
+		});
+}
+
+function displayBalancePreview(data) {
+	let html = '';
+	
+	if (data.changes && data.changes.length > 0) {
+		html += '<div class="alert alert-info mb-3">';
+		html += '<h6><i class="fas fa-info-circle me-2"></i>Redistribution Summary</h6>';
+		html += '<p>The following ' + data.changes.length + ' class(es) will be redistributed:</p>';
+		html += '</div>';
+		
+		html += '<div class="table-responsive">';
+		html += '<table class="table table-sm">';
+		html += '<thead><tr><th>Class</th><th>From Teacher</th><th>To Teacher</th><th>Reason</th></tr></thead>';
+		html += '<tbody>';
+		
+		data.changes.forEach(change => {
+			html += '<tr>';
+			html += '<td><strong>' + change.class_name + '</strong></td>';
+			html += '<td><span class="badge bg-danger">' + change.from_teacher + '</span></td>';
+			html += '<td><span class="badge bg-success">' + change.to_teacher + '</span></td>';
+			html += '<td><small class="text-muted">' + change.reason + '</small></td>';
+			html += '</tr>';
+		});
+		
+		html += '</tbody></table></div>';
+		
+		if (data.summary) {
+			html += '<div class="alert alert-success mt-3">';
+			html += '<h6><i class="fas fa-chart-bar me-2"></i>After Balancing:</h6>';
+			html += '<p class="mb-0">' + data.summary + '</p>';
+			html += '</div>';
+		}
+	} else {
+		html += '<div class="alert alert-info">';
+		html += '<i class="fas fa-check-circle me-2"></i>Workload is already well-balanced. No redistribution needed.';
+		html += '</div>';
+	}
+	
+	document.getElementById('balancePreviewContent').innerHTML = html;
+}
+
+function confirmBalance() {
+	// Set the hidden input to confirm and submit the form
+	document.getElementById('confirm_balance').value = '1';
+	document.querySelector('form input[name="confirm_balance"]').closest('form').submit();
+}
+</script>
+
 <?= $this->endSection() ?>

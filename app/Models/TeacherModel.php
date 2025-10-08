@@ -53,11 +53,29 @@ class TeacherModel extends Model
         return $this->where('user_id', $userId)->first();
     }
 
-    // Get teacher workload
+    // Get teacher workload with details
     public function getTeacherWorkload($teacherId)
     {
         $scheduleModel = new \App\Models\ScheduleModel();
-        return $scheduleModel->getTeacherWeeklyHours($teacherId);
+        
+        // Get basic weekly hours
+        $weeklyHours = $scheduleModel->getTeacherWeeklyHours($teacherId);
+        
+        // Get detailed schedule information
+        $schedules = $scheduleModel->where('teacher_id', $teacherId)->findAll();
+        
+        // Get teacher max hours
+        $teacher = $this->find($teacherId);
+        $maxHours = $teacher['max_hours_per_week'] ?? 20;
+        
+        return [
+            'weekly_hours' => $weeklyHours,
+            'max_hours' => $maxHours,
+            'utilization_percentage' => $maxHours > 0 ? round(($weeklyHours / $maxHours) * 100, 1) : 0,
+            'available_hours' => max(0, $maxHours - $weeklyHours),
+            'schedule_count' => count($schedules),
+            'is_overloaded' => $weeklyHours > $maxHours
+        ];
     }
 
     // Check if teacher is available for specific time slot

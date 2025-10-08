@@ -49,7 +49,7 @@ class RoomModel extends Model
     public function getRoomUtilization($roomId = null)
     {
         $builder = $this->db->table('rooms r');
-        $builder->select('r.room_name, r.capacity, r.type, COUNT(s.schedule_id) as scheduled_slots');
+        $builder->select('r.room_id, r.room_name, r.capacity, r.type, COUNT(s.schedule_id) as scheduled_slots');
         $builder->join('schedules s', 's.room_id = r.room_id', 'left');
         
         if ($roomId) {
@@ -57,7 +57,21 @@ class RoomModel extends Model
         }
         
         $builder->groupBy('r.room_id');
-        return $builder->get()->getResultArray();
+        $rooms = $builder->get()->getResultArray();
+        
+        // Calculate utilization percentages
+        // Assuming 6 days * 8 time slots per day = 48 possible slots per week
+        $maxSlotsPerWeek = 48;
+        
+        foreach ($rooms as &$room) {
+            $room['max_slots'] = $maxSlotsPerWeek;
+            $room['usage_percentage'] = $room['scheduled_slots'] > 0 
+                ? round(($room['scheduled_slots'] / $maxSlotsPerWeek) * 100, 1) 
+                : 0;
+            $room['available_slots'] = $maxSlotsPerWeek - $room['scheduled_slots'];
+        }
+        
+        return $rooms;
     }
 
     // Check if room is available

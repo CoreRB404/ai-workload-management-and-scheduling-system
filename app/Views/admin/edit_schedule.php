@@ -33,6 +33,15 @@
             </select>
         </div>
         <div class="mb-3">
+            <label for="section_id" class="form-label">Section</label>
+            <select class="form-control" id="section_id" name="section_id">
+                <option value="">Select Section (Optional)</option>
+                <?php foreach ($sections as $section): ?>
+                    <option value="<?= $section['section_id'] ?>" <?= ($schedule['section_id'] ?? '') == $section['section_id'] ? 'selected' : '' ?>><?= esc($section['section_code']) ?> - <?= esc($section['course']) ?></option>
+                <?php endforeach; ?>
+            </select>
+        </div>
+        <div class="mb-3">
             <label for="day_of_week" class="form-label">Day of Week</label>
             <input type="text" class="form-control" id="day_of_week" name="day_of_week" value="<?= esc($schedule['day_of_week']) ?>" required>
         </div>

@@ -46,6 +46,14 @@ $routes->group('admin', function($routes) {
     $routes->post('edit-room/(:num)', 'AdminController::editRoom/$1');
     $routes->get('delete-room/(:num)', 'AdminController::deleteRoom/$1');
     
+    // Section Management
+    $routes->get('sections', 'AdminController::sections');
+    $routes->get('add-section', 'AdminController::addSection');
+    $routes->post('add-section', 'AdminController::addSection');
+    $routes->get('edit-section/(:num)', 'AdminController::editSection/$1');
+    $routes->post('edit-section/(:num)', 'AdminController::editSection/$1');
+    $routes->get('delete-section/(:num)', 'AdminController::deleteSection/$1');
+    
     // Schedule Management
     $routes->get('schedules', 'AdminController::schedules');
     $routes->get('generate-schedule', 'AdminController::generateSchedule');
@@ -60,6 +68,7 @@ $routes->group('admin', function($routes) {
     // Workload Balancing
     $routes->get('balance-workload', 'AdminController::balanceTeacherWorkload');
     $routes->post('balance-workload', 'AdminController::balanceTeacherWorkload');
+    $routes->get('balance-workload-preview', 'AdminController::balanceWorkloadPreview');
     
     // Reports
     $routes->get('reports', 'AdminController::reports');

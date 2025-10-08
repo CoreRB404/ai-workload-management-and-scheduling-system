@@ -7,59 +7,123 @@ use App\Models\TeacherModel;
 use App\Models\ClassModel;
 use App\Models\RoomModel;
 use App\Models\ScheduleModel;
+use App\Models\SectionModel;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
 class AdminController extends BaseController
 {
+    protected $userModel;
+    protected $teacherModel;
+    protected $classModel;
+    protected $roomModel;
+    protected $scheduleModel;
+    protected $sectionModel;
+
     /**
      * Automatically balance the workload among teachers by reassigning classes.
      * After balancing, redirects back to the schedule generation page with a success message.
      */
     public function balanceTeacherWorkload()
     {
-        $teacherModel = new \App\Models\TeacherModel();
-        $scheduleModel = new \App\Models\ScheduleModel();
-        $classModel = new \App\Models\ClassModel();
+        $authCheck = $this->requireRole('admin');
+        if ($authCheck) return $authCheck;
 
-        // Get all teachers and classes
-        $teachers = $teacherModel->findAll();
-        $classes = $classModel->findAll();
-
-        $numTeachers = count($teachers);
-        $numClasses = count($classes);
-        if ($numTeachers === 0 || $numClasses === 0) {
-            return redirect()->to('/admin/generate-schedule')->with('error', 'No teachers or classes found.');
+        // Check if this is a confirmed balance request
+        if ($this->request->getMethod() === 'POST' && $this->request->getPost('confirm_balance') !== '1') {
+            session()->setFlashdata('error', 'Balance workload must be confirmed first.');
+            return redirect()->to('/admin/generate-schedule');
         }
 
-        // Calculate ideal workload (classes per teacher)
-        $idealLoad = intdiv($numClasses, $numTeachers);
-        $extra = $numClasses % $numTeachers;
+        $teacherModel = new \App\Models\TeacherModel();
+        $scheduleModel = new \App\Models\ScheduleModel();
 
-        // Clear all current schedules
-        $scheduleModel->truncate();
+        // Get all teachers and existing schedules
+        $teachers = $teacherModel->findAll();
+        $schedules = $scheduleModel->findAll();
 
-        // Assign classes to teachers in round-robin fashion
-        $assignments = [];
+        $numTeachers = count($teachers);
+        $numSchedules = count($schedules);
+        
+        if ($numTeachers === 0) {
+            session()->setFlashdata('error', 'No teachers found.');
+            return redirect()->to('/admin/generate-schedule');
+        }
+        
+        if ($numSchedules === 0) {
+            session()->setFlashdata('error', 'No schedules found to balance.');
+            return redirect()->to('/admin/generate-schedule');
+        }
+
+        // Redistribute teachers across existing schedules in round-robin fashion
         $teacherIndex = 0;
-        foreach ($classes as $class) {
+        foreach ($schedules as $schedule) {
             $teacherId = $teachers[$teacherIndex]['teacher_id'];
-            $assignments[] = [
-                'teacher_id' => $teacherId,
-                'class_id' => $class['class_id'],
-            ];
+            
+            // Update only the teacher_id, preserve all other schedule details
+            $scheduleModel->update($schedule['schedule_id'], [
+                'teacher_id' => $teacherId
+            ]);
+            
             $teacherIndex = ($teacherIndex + 1) % $numTeachers;
         }
 
-        // Insert new schedule
-        foreach ($assignments as $assignment) {
-            $scheduleModel->insert($assignment);
-        }
-
-        // Optionally, you can re-run AI insights here if needed
-        session()->setFlashdata('success', 'Workload balanced successfully.');
+        session()->setFlashdata('success', "Workload balanced successfully! {$numSchedules} schedules redistributed among {$numTeachers} teachers.");
         return redirect()->to('/admin/generate-schedule');
     }
+
+    /**
+     * Preview what will happen during workload balancing
+     */
+    public function balanceWorkloadPreview()
+    {
+        $authCheck = $this->requireRole('admin');
+        if ($authCheck) return $authCheck;
+
+        $teacherModel = new \App\Models\TeacherModel();
+        $scheduleModel = new \App\Models\ScheduleModel();
+
+        $teachers = $teacherModel->findAll();
+        $schedules = $scheduleModel->select('schedules.*, classes.class_name, 
+                                           t1.name as current_teacher_name')
+                                  ->join('classes', 'classes.class_id = schedules.class_id')
+                                  ->join('teachers t1', 't1.teacher_id = schedules.teacher_id')
+                                  ->findAll();
+
+        $numTeachers = count($teachers);
+        $changes = [];
+        
+        if ($numTeachers > 0 && count($schedules) > 0) {
+            // Simulate the redistribution
+            $teacherIndex = 0;
+            foreach ($schedules as $schedule) {
+                $newTeacher = $teachers[$teacherIndex];
+                
+                // Only track if this is actually a change
+                if ($schedule['teacher_id'] != $newTeacher['teacher_id']) {
+                    $changes[] = [
+                        'class_name' => $schedule['class_name'],
+                        'from_teacher' => $schedule['current_teacher_name'],
+                        'to_teacher' => $newTeacher['name'],
+                        'reason' => 'Workload balancing'
+                    ];
+                }
+                
+                $teacherIndex = ($teacherIndex + 1) % $numTeachers;
+            }
+        }
+
+        $summary = count($changes) > 0 
+            ? "Each teacher will have approximately " . ceil(count($schedules) / $numTeachers) . " classes assigned."
+            : "All teachers already have balanced workloads.";
+
+        return $this->response->setJSON([
+            'changes' => $changes,
+            'summary' => $summary,
+            'total_changes' => count($changes)
+        ]);
+    }
+
     // --- ADD TEACHER ---
     public function addTeacher()
     {
@@ -159,12 +223,6 @@ class AdminController extends BaseController
         }
         return view('admin/add_room', ['showSidebar' => true]);
     }
-    protected $userModel;
-    protected $teacherModel;
-    protected $classModel;
-    protected $roomModel;
-    protected $scheduleModel;
-
     public function __construct()
     {
         $this->userModel = new UserModel();
@@ -172,6 +230,7 @@ class AdminController extends BaseController
         $this->classModel = new ClassModel();
         $this->roomModel = new RoomModel();
         $this->scheduleModel = new ScheduleModel();
+        $this->sectionModel = new SectionModel();
     }
     // Admin Dashboard
     public function dashboard()
@@ -213,6 +272,7 @@ class AdminController extends BaseController
     {
         $authCheck = $this->requireRole('admin');
         if ($authCheck) return $authCheck;
+        
         $data = [
             'title' => 'Manage Classes',
             'showSidebar' => true,
@@ -422,13 +482,15 @@ class AdminController extends BaseController
                     'showSidebar' => true,
                     'teachers' => $this->teacherModel->getAllTeachersWithUsers(),
                     'classes' => $this->classModel->findAll(),
-                    'rooms' => $this->roomModel->findAll()
+                    'rooms' => $this->roomModel->findAll(),
+                    'sections' => $this->sectionModel->findAll()
                 ]);
             }
             $data = [
                 'class_id' => $this->request->getPost('class_id'),
                 'teacher_id' => $this->request->getPost('teacher_id'),
                 'room_id' => $this->request->getPost('room_id'),
+                'section_id' => $this->request->getPost('section_id') ?: null,
                 'day_of_week' => $this->request->getPost('day_of_week'),
                 'time_slot' => $this->request->getPost('time_slot'),
                 'status' => 'MANUAL_ADJUSTED'
@@ -443,7 +505,8 @@ class AdminController extends BaseController
             'showSidebar' => true,
             'teachers' => $this->teacherModel->getAllTeachersWithUsers(),
             'classes' => $this->classModel->findAll(),
-            'rooms' => $this->roomModel->findAll()
+            'rooms' => $this->roomModel->findAll(),
+            'sections' => $this->sectionModel->findAll()
         ]);
     }
 
@@ -471,13 +534,15 @@ class AdminController extends BaseController
                     'showSidebar' => true,
                     'teachers' => $this->teacherModel->getAllTeachersWithUsers(),
                     'classes' => $this->classModel->findAll(),
-                    'rooms' => $this->roomModel->findAll()
+                    'rooms' => $this->roomModel->findAll(),
+                    'sections' => $this->sectionModel->findAll()
                 ]);
             }
             $data = [
                 'class_id' => $this->request->getPost('class_id'),
                 'teacher_id' => $this->request->getPost('teacher_id'),
                 'room_id' => $this->request->getPost('room_id'),
+                'section_id' => $this->request->getPost('section_id') ?: null,
                 'day_of_week' => $this->request->getPost('day_of_week'),
                 'time_slot' => $this->request->getPost('time_slot')
             ];
@@ -490,7 +555,8 @@ class AdminController extends BaseController
             'showSidebar' => true,
             'teachers' => $this->teacherModel->getAllTeachersWithUsers(),
             'classes' => $this->classModel->findAll(),
-            'rooms' => $this->roomModel->findAll()
+            'rooms' => $this->roomModel->findAll(),
+            'sections' => $this->sectionModel->findAll()
         ]);
     }
 
@@ -516,16 +582,24 @@ class AdminController extends BaseController
 
         $view = $this->request->getGet('view');
         $today = date('l'); // e.g., 'Monday'
+        
+        // Always get both today's and all schedules for proper counts
+        $allSchedules = $this->scheduleModel->getCompleteSchedule();
+        $todaySchedules = $this->scheduleModel->getCompleteSchedule(null, $today);
+        
+        // Determine which schedules to display based on view
         if ($view === 'all') {
-            $schedules = $this->scheduleModel->getCompleteSchedule();
+            $schedules = $allSchedules;
         } else {
-            $schedules = $this->scheduleModel->getCompleteSchedule(null, $today);
+            $schedules = $todaySchedules;
         }
 
         $data = [
             'title' => 'Manage Schedules',
             'showSidebar' => true,
             'schedules' => $schedules,
+            'all_schedules' => $allSchedules,
+            'today_schedules' => $todaySchedules,
             'teachers' => $this->teacherModel->getAllTeachersWithUsers(),
             'classes' => $this->classModel->findAll(),
             'rooms' => $this->roomModel->findAll(),
@@ -606,7 +680,8 @@ class AdminController extends BaseController
             $allTeachers = $this->teacherModel->getAllTeachersWithUsers();
             $scheduledTeacherIds = $this->scheduleModel->select('teacher_id')->distinct()->findColumn('teacher_id');
             foreach ($allTeachers as $teacher) {
-                $workload = $this->teacherModel->getTeacherWorkload($teacher['teacher_id']);
+                $workloadData = $this->teacherModel->getTeacherWorkload($teacher['teacher_id']);
+                $workload = $workloadData['weekly_hours'] ?? 0;
                 $max = $teacher['max_hours_per_week'] ?? 20;
                 if (!in_array($teacher['teacher_id'], $scheduledTeacherIds)) {
                     $unscheduled[] = $teacher;
@@ -664,12 +739,17 @@ class AdminController extends BaseController
         $authCheck = $this->requireRole('admin');
         if ($authCheck) return $authCheck;
 
+        // Get analytics data using existing methods
+        $scheduleStats = $this->scheduleModel->getScheduleStatistics();
+        $roomUtilization = $this->roomModel->getRoomUtilization();
+        $teacherWorkloads = $this->getTeacherWorkloads();
+
         $data = [
             'title' => 'Reports & Analytics',
             'showSidebar' => true,
-            'schedule_stats' => $this->scheduleModel->getScheduleStatistics(),
-            'room_utilization' => $this->roomModel->getRoomUtilization(),
-            'teacher_workloads' => $this->getTeacherWorkloads()
+            'schedule_stats' => $scheduleStats,
+            'room_utilization' => $roomUtilization,
+            'teacher_workloads' => $teacherWorkloads
         ];
 
         return view('admin/reports', $data);
@@ -681,12 +761,20 @@ class AdminController extends BaseController
         $workloads = [];
 
         foreach ($teachers as $teacher) {
-            $workload = $this->teacherModel->getTeacherWorkload($teacher['teacher_id']);
+            $workloadData = $this->teacherModel->getTeacherWorkload($teacher['teacher_id']);
             $workloads[] = [
+                'teacher_id' => $teacher['teacher_id'],
                 'teacher_name' => $teacher['name'],
-                'max_hours' => $teacher['max_hours_per_week'],
-                'current_hours' => $workload,
-                'utilization' => ($workload / $teacher['max_hours_per_week']) * 100
+                'specialization' => $teacher['specialization'],
+                'max_hours' => $workloadData['max_hours'],
+                'current_hours' => $workloadData['weekly_hours'],
+                'available_hours' => $workloadData['available_hours'],
+                'utilization_percentage' => $workloadData['utilization_percentage'],
+                'schedule_count' => $workloadData['schedule_count'],
+                'is_overloaded' => $workloadData['is_overloaded'],
+                'status' => $workloadData['is_overloaded'] ? 'Overloaded' : 
+                           ($workloadData['utilization_percentage'] > 80 ? 'High Load' : 
+                           ($workloadData['utilization_percentage'] > 50 ? 'Moderate Load' : 'Light Load'))
             ];
         }
 
@@ -718,5 +806,138 @@ class AdminController extends BaseController
         $writer = new Xlsx($spreadsheet);
         $writer->save('php://output');
         exit;
+    }
+
+    // === SECTIONS MANAGEMENT ===
+
+    // Sections List
+    public function sections()
+    {
+        $authCheck = $this->requireRole('admin');
+        if ($authCheck) return $authCheck;
+        $data = [
+            'title' => 'Manage Sections',
+            'showSidebar' => true,
+            'sections' => $this->sectionModel->getAllSections()
+        ];
+        return view('admin/sections', $data);
+    }
+
+    // Add Section
+    public function addSection()
+    {
+        $authCheck = $this->requireRole('admin');
+        if ($authCheck) return $authCheck;
+
+        if ($this->request->getMethod() === 'POST') {
+            $rules = [
+                'section_code' => 'required|min_length[4]|max_length[20]',
+                'year_level' => 'required|integer|greater_than[0]|less_than[5]',
+                'course' => 'required|min_length[2]|max_length[10]',
+                'section_letter' => 'required|min_length[1]|max_length[5]',
+                'student_count' => 'required|integer|greater_than[0]'
+            ];
+
+            if (!$this->validate($rules)) {
+                return view('admin/add_section', ['validation' => $this->validator, 'showSidebar' => true]);
+            }
+
+            $sectionCode = $this->request->getPost('section_code');
+            if ($this->sectionModel->sectionExists($sectionCode)) {
+                session()->setFlashdata('error', 'Section code already exists!');
+                return view('admin/add_section', ['showSidebar' => true]);
+            }
+
+            $sectionData = [
+                'section_code' => $sectionCode,
+                'year_level' => $this->request->getPost('year_level'),
+                'course' => $this->request->getPost('course'),
+                'section_letter' => $this->request->getPost('section_letter'),
+                'student_count' => $this->request->getPost('student_count'),
+                'status' => $this->request->getPost('status') ?? 'active'
+            ];
+
+            if ($this->sectionModel->insert($sectionData)) {
+                session()->setFlashdata('success', 'Section added successfully!');
+                return redirect()->to('/admin/sections');
+            }
+            session()->setFlashdata('error', 'Failed to add section. Please try again.');
+        }
+        return view('admin/add_section', ['showSidebar' => true]);
+    }
+
+    // Edit Section
+    public function editSection($sectionId)
+    {
+        $authCheck = $this->requireRole('admin');
+        if ($authCheck) return $authCheck;
+        
+        $section = $this->sectionModel->find($sectionId);
+        if (!$section) {
+            session()->setFlashdata('error', 'Section not found.');
+            return redirect()->to('/admin/sections');
+        }
+
+        if ($this->request->getMethod() === 'POST') {
+            $rules = [
+                'section_code' => 'required|min_length[4]|max_length[20]',
+                'year_level' => 'required|integer|greater_than[0]|less_than[5]',
+                'course' => 'required|min_length[2]|max_length[10]',
+                'section_letter' => 'required|min_length[1]|max_length[5]',
+                'student_count' => 'required|integer|greater_than[0]'
+            ];
+
+            if (!$this->validate($rules)) {
+                return view('admin/edit_section', [
+                    'validation' => $this->validator,
+                    'section' => $section,
+                    'showSidebar' => true
+                ]);
+            }
+
+            $sectionCode = $this->request->getPost('section_code');
+            if ($this->sectionModel->sectionExists($sectionCode, $sectionId)) {
+                session()->setFlashdata('error', 'Section code already exists!');
+                return view('admin/edit_section', [
+                    'section' => $section,
+                    'showSidebar' => true
+                ]);
+            }
+
+            $sectionData = [
+                'section_code' => $sectionCode,
+                'year_level' => $this->request->getPost('year_level'),
+                'course' => $this->request->getPost('course'),
+                'section_letter' => $this->request->getPost('section_letter'),
+                'student_count' => $this->request->getPost('student_count'),
+                'status' => $this->request->getPost('status')
+            ];
+
+            $this->sectionModel->update($sectionId, $sectionData);
+            session()->setFlashdata('success', 'Section updated successfully!');
+            return redirect()->to('/admin/sections');
+        }
+
+        return view('admin/edit_section', [
+            'section' => $section,
+            'showSidebar' => true
+        ]);
+    }
+
+    // Delete Section
+    public function deleteSection($sectionId)
+    {
+        $authCheck = $this->requireRole('admin');
+        if ($authCheck) return $authCheck;
+        
+        $section = $this->sectionModel->find($sectionId);
+        if (!$section) {
+            session()->setFlashdata('error', 'Section not found.');
+            return redirect()->to('/admin/sections');
+        }
+
+        $this->sectionModel->delete($sectionId);
+        session()->setFlashdata('success', 'Section deleted successfully!');
+        return redirect()->to('/admin/sections');
     }
 }
