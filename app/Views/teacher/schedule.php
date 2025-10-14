@@ -154,7 +154,10 @@ body {
             <p class="text-muted mb-0">Your weekly class assignments and schedule overview</p>
         </div>
         <div class="text-end">
-            <small class="text-muted">Last updated: <?= date('M d, Y \a\t H:i') ?></small>
+            <a href="<?= site_url('export/scheduleAsPDF') ?>" class="btn btn-sm btn-primary me-2" target="_blank">
+                <i class="fas fa-file-pdf me-1"></i> Export as PDF
+            </a>
+            <small class="text-muted d-block mt-1">Last updated: <?= date('M d, Y \a\t H:i') ?></small>
         </div>
     </div>
 

@@ -86,6 +86,13 @@ $routes->group('teacher', function($routes) {
     $routes->post('request-change', 'TeacherController::requestChange');
 });
 
+// Export Routes
+$routes->group('export', function($routes) {
+    $routes->get('scheduleAsPDF', 'ExportController::scheduleAsPDF');
+    $routes->get('scheduleAsPDF/(:num)', 'ExportController::scheduleAsPDF/$1');
+    $routes->get('reportsAsPDF', 'ExportController::reportsAsPDF');
+});
+
 // Staff Routes
 $routes->group('staff', function($routes) {
     $routes->get('dashboard', 'StaffController::dashboard');
