@@ -16,6 +16,12 @@
 		</button>
 		<input type="hidden" name="confirm_balance" id="confirm_balance" value="0">
 	</form>
+	<form method="post" action="<?= base_url('admin/fix-conflicts') ?>" class="d-inline">
+		<button type="button" class="btn btn-warning btn-lg fw-bold" onclick="showConflictPreview()">
+			<i class="fas fa-exclamation-triangle me-2"></i>Fix Conflicts
+		</button>
+		<input type="hidden" name="confirm_fix" id="confirm_fix" value="0">
+	</form>
 </div>
 <?php if (!empty($analyze_load)): ?>
 	<?php if (!empty($ai_sentence)): ?>
@@ -166,6 +172,38 @@
 	</div>
 </div>
 
+<!-- Fix Conflicts Preview Modal -->
+<div class="modal fade" id="conflictPreviewModal" tabindex="-1" aria-labelledby="conflictPreviewModalLabel" aria-hidden="true">
+	<div class="modal-dialog modal-xl">
+		<div class="modal-content">
+			<div class="modal-header bg-warning text-dark">
+				<h5 class="modal-title" id="conflictPreviewModalLabel">
+					<i class="fas fa-exclamation-triangle me-2"></i>Schedule Conflicts Analysis
+				</h5>
+				<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+			</div>
+			<div class="modal-body">
+				<div id="conflictPreviewContent">
+					<div class="text-center">
+						<div class="spinner-border text-warning" role="status">
+							<span class="visually-hidden">Loading...</span>
+						</div>
+						<p class="mt-2">Analyzing schedule conflicts...</p>
+					</div>
+				</div>
+			</div>
+			<div class="modal-footer">
+				<button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+					<i class="fas fa-times me-2"></i>Cancel
+				</button>
+				<button type="button" class="btn btn-warning" onclick="confirmFixConflicts()" id="fixConflictsBtn" style="display: none;">
+					<i class="fas fa-tools me-2"></i>Fix Conflicts
+				</button>
+			</div>
+		</div>
+	</div>
+</div>
+
 <script>
 function showBalancePreview() {
 	// Show the modal
@@ -228,6 +266,208 @@ function confirmBalance() {
 	// Set the hidden input to confirm and submit the form
 	document.getElementById('confirm_balance').value = '1';
 	document.querySelector('form input[name="confirm_balance"]').closest('form').submit();
+}
+
+function showConflictPreview() {
+	// Show the modal
+	const modal = new bootstrap.Modal(document.getElementById('conflictPreviewModal'));
+	modal.show();
+	
+	// Test the simple route first
+	const testUrl = '<?= base_url('admin/test-conflict-route') ?>';
+	console.log('Testing simple route first:', testUrl);
+	
+	fetch(testUrl, {
+		method: 'GET',
+		headers: {
+			'X-Requested-With': 'XMLHttpRequest',
+			'Accept': 'application/json',
+			'Content-Type': 'application/json'
+		}
+	})
+	.then(response => {
+		console.log('Test route response status:', response.status);
+		if (response.ok) {
+			console.log('Test route successful, now trying conflict analysis...');
+			return fetchConflictAnalysis();
+		} else {
+			throw new Error(`Test route failed: HTTP ${response.status}`);
+		}
+	})
+	.catch(error => {
+		console.error('Test route failed:', error);
+		document.getElementById('conflictPreviewContent').innerHTML = 
+			'<div class="alert alert-danger">' +
+			'<i class="fas fa-exclamation-triangle me-2"></i>' +
+			'<strong>Connection Error</strong><br>' +
+			'<small>Unable to connect to the server. Please check:</small><br>' +
+			'<ul class="small mb-0">' +
+			'<li>XAMPP is running</li>' +
+			'<li>You are logged in as an admin</li>' +
+			'<li>The application URL is correct</li>' +
+			'</ul>' +
+			'<small class="text-muted">Error: ' + error.message + '</small>' +
+			'</div>';
+	});
+}
+
+function fetchConflictAnalysis() {
+	// Debug: Log the URL being called
+	const url = '<?= base_url('admin/analyze-conflicts') ?>';
+	console.log('Fetching conflict analysis from:', url);
+	
+	// Fetch conflict analysis data
+	return fetch(url, {
+		method: 'GET',
+		headers: {
+			'X-Requested-With': 'XMLHttpRequest',
+			'Accept': 'application/json',
+			'Content-Type': 'application/json'
+		}
+	})
+		.then(response => {
+			console.log('Response status:', response.status);
+			console.log('Response headers:', response.headers);
+			
+			if (!response.ok) {
+				throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+			}
+			return response.json();
+		})
+		.then(data => {
+			console.log('Received data:', data);
+			
+			// Check if the response contains an error
+			if (data.error) {
+				throw new Error(data.error);
+			}
+			displayConflictPreview(data);
+		})
+		.catch(error => {
+			console.error('Conflict analysis error:', error);
+			document.getElementById('conflictPreviewContent').innerHTML = 
+				'<div class="alert alert-danger">' +
+				'<i class="fas fa-exclamation-triangle me-2"></i>' +
+				'<strong>Error loading conflict analysis data.</strong><br>' +
+				'<small>Details: ' + error.message + '</small><br>' +
+				'<small class="text-muted">Please check the browser console for more information or try refreshing the page.</small><br>' +
+				'<small class="text-muted">URL attempted: ' + url + '</small>' +
+				'</div>';
+		});
+}
+
+function displayConflictPreview(data) {
+	let html = '';
+	
+	// Show summary
+	html += '<div class="alert alert-info mb-3">';
+	html += '<h6><i class="fas fa-chart-bar me-2"></i>Conflict Analysis Summary</h6>';
+	html += '<p class="mb-1">' + data.summary + '</p>';
+	html += '<small class="text-muted">Total Schedules: ' + data.total_schedules + ' | Conflicts: ' + data.conflict_count + ' | No Conflicts: ' + data.no_conflict_count + '</small>';
+	html += '</div>';
+	
+	if (data.conflict_count === 0) {
+		html += '<div class="alert alert-success">';
+		html += '<i class="fas fa-check-circle me-2"></i>🎉 Excellent! No scheduling conflicts detected. All classes are properly scheduled without any overlaps.';
+		html += '</div>';
+		
+		// Show debug information even when no conflicts
+		if (data.debug_info && data.debug_info.length > 0) {
+			html += '<div class="alert alert-info mb-3">';
+			html += '<h6><i class="fas fa-bug me-2"></i>Debug Information</h6>';
+			html += '<ul class="mb-0 small">';
+			data.debug_info.forEach(info => {
+				html += '<li>' + info + '</li>';
+			});
+			html += '</ul>';
+			html += '</div>';
+		}
+		
+		// Hide the fix button since there are no conflicts
+		document.getElementById('fixConflictsBtn').style.display = 'none';
+	} else {
+	// Show conflicts
+		html += '<div class="alert alert-warning mb-3">';
+		html += '<h6><i class="fas fa-exclamation-triangle me-2"></i>Conflicts Detected (' + data.conflict_count + ')</h6>';
+		html += '<p class="mb-0">The following conflicts will be automatically resolved:</p>';
+		html += '</div>';
+		
+		// Show debug information if available
+		if (data.debug_info && data.debug_info.length > 0) {
+			html += '<div class="alert alert-info mb-3">';
+			html += '<h6><i class="fas fa-bug me-2"></i>Debug Information</h6>';
+			html += '<ul class="mb-0 small">';
+			data.debug_info.forEach(info => {
+				html += '<li>' + info + '</li>';
+			});
+			html += '</ul>';
+			html += '</div>';
+		}
+		
+		html += '<div class="accordion" id="conflictAccordion">';
+		
+		data.conflicts.forEach((conflictItem, index) => {
+			const schedule = conflictItem.schedule;
+			const explanations = conflictItem.explanation;
+			
+			html += '<div class="accordion-item">';
+			html += '<h2 class="accordion-header" id="heading' + index + '">';
+			html += '<button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#collapse' + index + '" aria-expanded="false">';
+			html += '<strong>Conflict #' + (index + 1) + ':</strong>&nbsp;' + schedule.day_of_week + ' ' + schedule.time_slot;
+			html += '</button>';
+			html += '</h2>';
+			html += '<div id="collapse' + index + '" class="accordion-collapse collapse" data-bs-parent="#conflictAccordion">';
+			html += '<div class="accordion-body">';
+			
+			explanations.forEach(explanation => {
+				html += '<div class="card border-warning mb-3">';
+				html += '<div class="card-header bg-warning bg-opacity-10">';
+				html += '<h6 class="mb-0">' + explanation.reason + '</h6>';
+				html += '</div>';
+				html += '<div class="card-body">';
+				html += '<p class="card-text">' + explanation.details + '</p>';
+				html += '<div class="row">';
+				html += '<div class="col-md-6">';
+				html += '<p class="mb-1"><strong>Impact:</strong></p>';
+				html += '<p class="text-muted small">' + explanation.impact + '</p>';
+				html += '</div>';
+				html += '<div class="col-md-6">';
+				html += '<p class="mb-1"><strong>Automatic Resolution:</strong></p>';
+				html += '<p class="text-success small"><i class="fas fa-magic me-1"></i>' + explanation.solution + '</p>';
+				html += '</div>';
+				html += '</div>';
+				html += '</div>';
+				html += '</div>';
+			});
+			
+			html += '</div>';
+			html += '</div>';
+			html += '</div>';
+		});
+		
+		html += '</div>';
+		
+		html += '<div class="alert alert-info mt-3">';
+		html += '<h6><i class="fas fa-info-circle me-2"></i>What will happen when you click "Fix Conflicts"?</h6>';
+		html += '<ul class="mb-0">';
+		html += '<li>🔄 Conflicting schedules will be automatically rescheduled to available time slots</li>';
+		html += '<li>🏫 Alternative rooms will be assigned when possible</li>';
+		html += '<li>👥 Teacher and room availability will be respected</li>';
+		html += '<li>📊 You will receive a detailed report of all changes made</li>';
+		html += '</ul>';
+		html += '</div>';
+		
+		// Show the fix button
+		document.getElementById('fixConflictsBtn').style.display = 'inline-block';
+	}
+	
+	document.getElementById('conflictPreviewContent').innerHTML = html;
+}
+
+function confirmFixConflicts() {
+	// Set the hidden input to confirm and submit the form
+	document.getElementById('confirm_fix').value = '1';
+	document.querySelector('form input[name="confirm_fix"]').closest('form').submit();
 }
 </script>
 

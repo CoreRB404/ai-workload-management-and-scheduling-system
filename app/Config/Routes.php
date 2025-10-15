@@ -70,6 +70,11 @@ $routes->group('admin', function($routes) {
     $routes->post('balance-workload', 'AdminController::balanceTeacherWorkload');
     $routes->get('balance-workload-preview', 'AdminController::balanceWorkloadPreview');
     
+    // Conflict Detection and Resolution
+    $routes->get('test-conflict-route', 'AdminController::testConflictRoute');
+    $routes->get('analyze-conflicts', 'AdminController::analyzeConflicts');
+    $routes->post('fix-conflicts', 'AdminController::fixConflicts');
+    
     // Reports
     $routes->get('reports', 'AdminController::reports');
 });

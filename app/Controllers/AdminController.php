@@ -940,4 +940,322 @@ class AdminController extends BaseController
         session()->setFlashdata('success', 'Section deleted successfully!');
         return redirect()->to('/admin/sections');
     }
+
+    /**
+     * Simple test endpoint to verify routing and authentication
+     */
+    public function testConflictRoute()
+    {
+        $authCheck = $this->requireRole('admin');
+        if ($authCheck) return $authCheck;
+        
+        $testData = [
+            'status' => 'success',
+            'message' => 'Conflict route is working!',
+            'timestamp' => date('Y-m-d H:i:s'),
+            'user_role' => session()->get('role'),
+            'total_schedules' => 0,
+            'conflict_count' => 0,
+            'no_conflict_count' => 0,
+            'conflicts' => [],
+            'no_conflicts' => [],
+            'summary' => 'Test successful - routing and authentication working.'
+        ];
+        
+        if ($this->request->isAJAX()) {
+            return $this->response->setJSON($testData);
+        }
+        
+        return $this->response->setJSON($testData);
+    }
+
+    /**
+     * Analyze schedule conflicts before showing resolution options
+     */
+    public function analyzeConflicts()
+    {
+        $authCheck = $this->requireRole('admin');
+        if ($authCheck) return $authCheck;
+
+        try {
+            $conflictDetector = new \App\Libraries\ConflictDetector();
+            $analysis = $conflictDetector->analyzeScheduleConflicts();
+
+            // Return JSON response for AJAX requests
+            if ($this->request->isAJAX()) {
+                return $this->response->setJSON($analysis);
+            }
+
+            // For non-AJAX requests, redirect with flash data
+            session()->setFlashdata('conflict_analysis', $analysis);
+            return redirect()->to('/admin/generate-schedule');
+            
+        } catch (\Exception $e) {
+            log_message('error', 'AdminController::analyzeConflicts - ' . $e->getMessage());
+            
+            $errorResponse = [
+                'total_schedules' => 0,
+                'conflict_count' => 0,
+                'no_conflict_count' => 0,
+                'conflicts' => [],
+                'no_conflicts' => [],
+                'summary' => 'Error occurred while analyzing conflicts.',
+                'error' => 'Unable to analyze conflicts: ' . $e->getMessage()
+            ];
+            
+            if ($this->request->isAJAX()) {
+                return $this->response->setJSON($errorResponse);
+            }
+            
+            session()->setFlashdata('error', 'Error analyzing conflicts: ' . $e->getMessage());
+            return redirect()->to('/admin/generate-schedule');
+        }
+    }
+
+    /**
+     * Fix schedule conflicts by implementing resolution strategies
+     */
+    public function fixConflicts()
+    {
+        $authCheck = $this->requireRole('admin');
+        if ($authCheck) return $authCheck;
+
+        // Check if this is a confirmed fix request
+        if ($this->request->getMethod() === 'POST' && $this->request->getPost('confirm_fix') !== '1') {
+            session()->setFlashdata('error', 'Conflict resolution must be confirmed first.');
+            return redirect()->to('/admin/generate-schedule');
+        }
+
+        $conflictDetector = new \App\Libraries\ConflictDetector();
+        $analysis = $conflictDetector->analyzeScheduleConflicts();
+
+        if ($analysis['conflict_count'] === 0) {
+            session()->setFlashdata('info', 'No conflicts found to fix.');
+            return redirect()->to('/admin/generate-schedule');
+        }
+
+        $resolved = 0;
+        $failed = 0;
+        $resolutionDetails = [];
+
+        foreach ($analysis['conflicts'] as $conflictData) {
+            $schedule = $conflictData['schedule'];
+            $conflicts = $conflictData['conflicts'];
+
+            // Try to resolve each conflict
+            $resolution = $this->resolveScheduleConflict($schedule, $conflicts);
+            
+            if ($resolution['success']) {
+                $resolved++;
+                $resolutionDetails[] = $resolution;
+            } else {
+                $failed++;
+            }
+        }
+
+        // Prepare success message
+        $message = "Conflict resolution completed. ";
+        if ($resolved > 0) {
+            $message .= "Successfully resolved {$resolved} conflict(s). ";
+        }
+        if ($failed > 0) {
+            $message .= "{$failed} conflict(s) could not be automatically resolved and may require manual intervention.";
+        }
+
+        session()->setFlashdata($resolved > 0 ? 'success' : 'warning', $message);
+        
+        if (!empty($resolutionDetails)) {
+            session()->setFlashdata('resolution_details', $resolutionDetails);
+        }
+
+        return redirect()->to('/admin/generate-schedule');
+    }
+
+    /**
+     * Resolve a specific schedule conflict
+     */
+    private function resolveScheduleConflict($schedule, $conflicts)
+    {
+        // Debug: Log what we received
+        log_message('debug', 'AdminController::resolveScheduleConflict - Schedule: ' . json_encode($schedule));
+        log_message('debug', 'AdminController::resolveScheduleConflict - Conflicts: ' . json_encode($conflicts));
+        
+        foreach ($conflicts as $conflict) {
+            log_message('debug', 'AdminController::resolveScheduleConflict - Processing conflict: ' . json_encode($conflict));
+            
+            if (isset($conflict['conflict_type'])) {
+                if ($conflict['conflict_type'] === 'TEACHER_CONFLICT') {
+                    return $this->resolveTeacherConflict($schedule, $conflict);
+                } elseif ($conflict['conflict_type'] === 'ROOM_CONFLICT') {
+                    return $this->resolveRoomConflict($schedule, $conflict);
+                }
+            } else {
+                log_message('error', 'AdminController::resolveScheduleConflict - Missing conflict_type in conflict: ' . json_encode($conflict));
+                return ['success' => false, 'reason' => 'Missing conflict type information'];
+            }
+        }
+
+        return ['success' => false, 'reason' => 'No resolvable conflicts found'];
+    }
+
+    /**
+     * Resolve teacher conflict by finding alternative time slot
+     */
+    private function resolveTeacherConflict($schedule, $conflict)
+    {
+        $scheduleModel = new \App\Models\ScheduleModel();
+        
+        // Find available time slots for this teacher
+        $availableSlots = $this->findAvailableTimeSlots($schedule['teacher_id'], $schedule['room_id']);
+        
+        if (!empty($availableSlots)) {
+            $newSlot = $availableSlots[0]; // Take the first available slot
+            
+            // Update the schedule
+            $updateData = [
+                'day_of_week' => $newSlot['day'],
+                'time_slot' => $newSlot['time']
+            ];
+            
+            $updated = $scheduleModel->update($schedule['schedule_id'], $updateData);
+            
+            if ($updated) {
+                $teacher = $this->getTeacherName($schedule['teacher_id']);
+                $class = $this->getClassName($schedule['class_id']);
+                
+                return [
+                    'success' => true,
+                    'type' => 'Teacher Conflict Resolution',
+                    'action' => "Moved {$class} with {$teacher} from {$schedule['day_of_week']} {$schedule['time_slot']} to {$newSlot['day']} {$newSlot['time']}",
+                    'reason' => 'Resolved teacher double-booking'
+                ];
+            }
+        }
+
+        return ['success' => false, 'reason' => 'No available time slots found for teacher'];
+    }
+
+    /**
+     * Resolve room conflict by finding alternative room
+     */
+    private function resolveRoomConflict($schedule, $conflict)
+    {
+        $scheduleModel = new \App\Models\ScheduleModel();
+        $roomModel = new \App\Models\RoomModel();
+        
+        // Find available rooms for this time slot
+        $availableRooms = $this->findAvailableRooms($schedule['day_of_week'], $schedule['time_slot']);
+        
+        if (!empty($availableRooms)) {
+            $newRoom = $availableRooms[0]; // Take the first available room
+            
+            // Update the schedule
+            $updateData = ['room_id' => $newRoom['room_id']];
+            $updated = $scheduleModel->update($schedule['schedule_id'], $updateData);
+            
+            if ($updated) {
+                $teacher = $this->getTeacherName($schedule['teacher_id']);
+                $class = $this->getClassName($schedule['class_id']);
+                $oldRoom = $this->getRoomName($schedule['room_id']);
+                
+                return [
+                    'success' => true,
+                    'type' => 'Room Conflict Resolution',
+                    'action' => "Moved {$class} with {$teacher} from {$oldRoom} to {$newRoom['room_name']} on {$schedule['day_of_week']} {$schedule['time_slot']}",
+                    'reason' => 'Resolved room double-booking'
+                ];
+            }
+        }
+
+        return ['success' => false, 'reason' => 'No available rooms found for this time slot'];
+    }
+
+    /**
+     * Find available time slots for a teacher and room
+     */
+    private function findAvailableTimeSlots($teacherId, $roomId)
+    {
+        $scheduleModel = new \App\Models\ScheduleModel();
+        $timeSlots = ['08:00-09:00', '09:00-10:00', '10:00-11:00', '11:00-12:00', '13:00-14:00', '14:00-15:00', '15:00-16:00', '16:00-17:00'];
+        $days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
+        $available = [];
+
+        foreach ($days as $day) {
+            foreach ($timeSlots as $time) {
+                // Check if teacher is available
+                $teacherConflict = $scheduleModel->where([
+                    'teacher_id' => $teacherId,
+                    'day_of_week' => $day,
+                    'time_slot' => $time
+                ])->first();
+
+                // Check if room is available
+                $roomConflict = $scheduleModel->where([
+                    'room_id' => $roomId,
+                    'day_of_week' => $day,
+                    'time_slot' => $time
+                ])->first();
+
+                if (!$teacherConflict && !$roomConflict) {
+                    $available[] = ['day' => $day, 'time' => $time];
+                }
+            }
+        }
+
+        return $available;
+    }
+
+    /**
+     * Find available rooms for a specific day and time
+     */
+    private function findAvailableRooms($day, $time)
+    {
+        $scheduleModel = new \App\Models\ScheduleModel();
+        $roomModel = new \App\Models\RoomModel();
+        
+        // Get all rooms
+        $allRooms = $roomModel->findAll();
+        
+        // Get rooms that are occupied at this time
+        $occupiedRoomIds = $scheduleModel->where([
+            'day_of_week' => $day,
+            'time_slot' => $time
+        ])->findColumn('room_id');
+
+        // Filter out occupied rooms
+        $availableRooms = array_filter($allRooms, function($room) use ($occupiedRoomIds) {
+            return !in_array($room['room_id'], $occupiedRoomIds);
+        });
+
+        return array_values($availableRooms);
+    }
+
+    /**
+     * Helper methods for getting names
+     */
+    private function getTeacherName($teacherId)
+    {
+        $teacherModel = new \App\Models\TeacherModel();
+        $teacher = $teacherModel->db->table('teachers t')
+            ->select('u.name')
+            ->join('users u', 'u.user_id = t.user_id')
+            ->where('t.teacher_id', $teacherId)
+            ->get()->getRowArray();
+        
+        return $teacher ? $teacher['name'] : "Unknown Teacher";
+    }
+
+    private function getClassName($classId)
+    {
+        $classModel = new \App\Models\ClassModel();
+        $class = $classModel->find($classId);
+        return $class ? $class['class_name'] : "Unknown Class";
+    }
+
+    private function getRoomName($roomId)
+    {
+        $roomModel = new \App\Models\RoomModel();
+        $room = $roomModel->find($roomId);
+        return $room ? $room['room_name'] : "Unknown Room";
+    }
 }
