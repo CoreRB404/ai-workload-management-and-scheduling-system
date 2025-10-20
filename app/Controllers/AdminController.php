@@ -309,6 +309,7 @@ class AdminController extends BaseController
             $userRules = [
                 'name' => 'required|min_length[3]|max_length[100]',
                 'email' => 'required|valid_email',
+                'password' => 'permit_empty|min_length[8]',  // Add password validation
             ];
             $teacherRules = [
                 'specialization' => 'permit_empty|max_length[100]',
@@ -326,7 +327,31 @@ class AdminController extends BaseController
                 'name' => $this->request->getPost('name'),
                 'email' => $this->request->getPost('email'),
             ];
-            $this->userModel->update($user['user_id'], $userData);
+            
+            // Hash and update password if provided
+            $newPassword = $this->request->getPost('password');
+            if (!empty($newPassword)) {
+                $userData['password'] = password_hash($newPassword, PASSWORD_DEFAULT);
+                log_message('info', '[PASSWORD UPDATE] User ID: ' . $user['user_id'] . ' | New Hash: ' . substr($userData['password'], 0, 30));
+            } else {
+                log_message('info', '[NO PASSWORD CHANGE] User ID: ' . $user['user_id'] . ' | Password field was empty');
+            }
+            
+            // Debug: Log what we're about to update
+            log_message('info', '[USER DATA TO UPDATE] ' . json_encode($userData));
+            
+            // Skip validation for updates (validation rules require password which we may not be changing)
+            $updateResult = $this->userModel->skipValidation(true)->update($user['user_id'], $userData);
+            $this->userModel->skipValidation(false); // Reset validation flag
+            
+            log_message('info', '[UPDATE RESULT] ' . ($updateResult ? 'SUCCESS' : 'FAILED'));
+            
+            // Verify the password was actually updated in database
+            if (!empty($newPassword)) {
+                $verifyUser = $this->userModel->find($user['user_id']);
+                log_message('info', '[VERIFY] Hash in DB: ' . substr($verifyUser['password'], 0, 30));
+                log_message('info', '[VERIFY] Password verify check: ' . (password_verify($newPassword, $verifyUser['password']) ? 'PASS' : 'FAIL'));
+            }
             $teacherData = [
                 'specialization' => $this->request->getPost('specialization'),
                 'max_hours_per_week' => $this->request->getPost('max_hours_per_week'),

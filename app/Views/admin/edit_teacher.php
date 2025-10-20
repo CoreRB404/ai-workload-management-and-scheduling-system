@@ -26,7 +26,8 @@
             <h6 class="m-0 font-weight-bold text-primary">Teacher Information</h6>
         </div>
         <div class="card-body">
-            <form method="post">
+            <form method="post" action="<?= base_url('admin/edit-teacher/' . $teacher['teacher_id']) ?>">
+                <?= csrf_field() ?>
                 <div class="row">
                     <div class="col-md-6">
                         <div class="form-group mb-3">

@@ -217,9 +217,6 @@
     <div class="d-flex justify-content-between align-items-center mb-4">
         <h1 class="h3 mb-0 text-gray-800">📅 Schedule Calendar</h1>
         <div class="view-toggles">
-            <a href="<?= site_url('export/scheduleAsPDF') ?>" class="btn btn-danger me-2" target="_blank">
-                <i class="fas fa-file-pdf me-1"></i> Export PDF
-            </a>
             <a href="<?= base_url('admin/schedules') ?>" 
                class="btn <?= ($current_view ?? 'today') == 'today' ? 'btn-primary' : 'btn-outline-primary' ?>">
                 📅 Today
