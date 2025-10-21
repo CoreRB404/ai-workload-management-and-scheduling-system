@@ -225,6 +225,9 @@
                class="btn <?= ($current_view ?? 'today') == 'all' ? 'btn-primary' : 'btn-outline-primary' ?>">
                 📊 All Week
             </a>
+            <a href="<?= base_url('admin/export-schedules') ?>" class="btn btn-info" target="_blank">
+                <i class="fas fa-download"></i> Export PDF
+            </a>
             <a href="<?= base_url('admin/add-schedule') ?>" class="btn btn-success">
                 <i class="fas fa-plus"></i> Add Schedule
             </a>

@@ -254,6 +254,81 @@ class AdminController extends BaseController
         return view('admin/dashboard', $data);
     }
 
+    // Admin Profile
+    public function profile()
+    {
+        $authCheck = $this->requireRole('admin');
+        if ($authCheck) return $authCheck;
+
+        $userId = session()->get('user_id');
+        $user = $this->userModel->find($userId);
+
+        if ($this->request->getMethod() === 'POST') {
+            $rules = [
+                'name' => 'required|min_length[3]|max_length[100]',
+                'email' => 'required|valid_email',
+                'current_password' => 'permit_empty|min_length[6]',
+                'new_password' => 'permit_empty|min_length[8]',
+                'confirm_password' => 'permit_empty|matches[new_password]'
+            ];
+
+            if (!$this->validate($rules)) {
+                $data = [
+                    'title' => 'My Profile',
+                    'showSidebar' => true,
+                    'user' => $user,
+                    'validation' => $this->validator
+                ];
+                return view('admin/profile', $data);
+            }
+
+            // Prepare update data
+            $userData = [
+                'name' => $this->request->getPost('name'),
+                'email' => $this->request->getPost('email'),
+            ];
+
+            // Handle password change
+            $currentPassword = $this->request->getPost('current_password');
+            $newPassword = $this->request->getPost('new_password');
+
+            if (!empty($newPassword)) {
+                // Verify current password first
+                if (empty($currentPassword)) {
+                    session()->setFlashdata('error', 'Please enter your current password to change it.');
+                    return redirect()->to('/admin/profile');
+                }
+
+                if (!password_verify($currentPassword, $user['password'])) {
+                    session()->setFlashdata('error', 'Current password is incorrect.');
+                    return redirect()->to('/admin/profile');
+                }
+
+                // Hash new password
+                $userData['password'] = password_hash($newPassword, PASSWORD_DEFAULT);
+            }
+
+            // Update user
+            if ($this->userModel->skipValidation(true)->update($userId, $userData)) {
+                // Update session if name changed
+                session()->set('name', $userData['name']);
+                session()->setFlashdata('success', 'Profile updated successfully!');
+            } else {
+                session()->setFlashdata('error', 'Failed to update profile. Please try again.');
+            }
+
+            return redirect()->to('/admin/profile');
+        }
+
+        // Display profile form
+        $data = [
+            'title' => 'My Profile',
+            'showSidebar' => true,
+            'user' => $user
+        ];
+        return view('admin/profile', $data);
+    }
+
     // Teachers List
     public function teachers()
     {
@@ -811,26 +886,8 @@ class AdminController extends BaseController
         $authCheck = $this->requireRole('admin');
         if ($authCheck) return $authCheck;
 
-        $schedules = $this->scheduleModel->getCompleteSchedule();
-        $spreadsheet = new Spreadsheet();
-        $sheet = $spreadsheet->getActiveSheet();
-        $sheet->fromArray(['Class', 'Teacher', 'Room', 'Day', 'Time', 'Status'], NULL, 'A1');
-        $row = 2;
-        foreach ($schedules as $schedule) {
-            $sheet->setCellValue('A' . $row, $schedule['class_name']);
-            $sheet->setCellValue('B' . $row, $schedule['teacher_name']);
-            $sheet->setCellValue('C' . $row, $schedule['room_name']);
-            $sheet->setCellValue('D' . $row, $schedule['day_of_week']);
-            $sheet->setCellValue('E' . $row, $schedule['time_slot']);
-            $sheet->setCellValue('F' . $row, $schedule['status']);
-            $row++;
-        }
-        header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-        header('Content-Disposition: attachment;filename="schedules.xlsx"');
-        header('Cache-Control: max-age=0');
-        $writer = new Xlsx($spreadsheet);
-        $writer->save('php://output');
-        exit;
+        // Redirect to ExportController for PDF generation
+        return redirect()->to('/export/scheduleAsPDF');
     }
 
     // === SECTIONS MANAGEMENT ===

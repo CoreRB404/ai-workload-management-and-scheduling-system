@@ -389,7 +389,7 @@ class ExportController extends BaseController
                 // Group by days with subtle background changes
                 if ($currentDay != $class['day_of_week']) {
                     $currentDay = $class['day_of_week'];
-                    $bgColor = ($days_order[array_search($currentDay, $days_order)] % 2 == 0) ? '#ffffff' : '#f8fafc';
+                        $bgColor = (array_search($currentDay, $days_order) % 2 == 0) ? '#ffffff' : '#f8fafc';
                     $html .= '<tr bgcolor="' . $bgColor . '">';
                 } else {
                     $html .= '<tr>';

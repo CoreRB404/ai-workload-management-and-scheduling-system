@@ -22,6 +22,10 @@ $routes->group('auth', function($routes) {
 $routes->group('admin', function($routes) {
     $routes->get('dashboard', 'AdminController::dashboard');
     
+    // Admin Profile
+    $routes->get('profile', 'AdminController::profile');
+    $routes->post('profile', 'AdminController::profile');
+    
     // Teacher Management
     $routes->get('teachers', 'AdminController::teachers');
     $routes->get('add-teacher', 'AdminController::addTeacher');

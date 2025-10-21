@@ -232,7 +232,7 @@ function refreshReports() {
 }
 
 function exportReports() {
-    window.open('<?= base_url('admin/export-reports') ?>', '_blank');
+    window.open('<?= base_url('export/reportsAsPDF') ?>', '_blank');
 }
 </script>
 

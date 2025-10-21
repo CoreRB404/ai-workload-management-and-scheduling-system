@@ -40,6 +40,20 @@
         Reports
     </a>
 </li>
+
+<!-- Divider -->
+<hr class="sidebar-divider my-2">
+
+<li class="nav-item">
+    <a class="nav-link" href="<?= base_url('admin/profile') ?>">
+        <i class="fas fa-user-circle me-2"></i>
+        My Profile
+    </a>
+</li>
+
+<!-- Divider -->
+<hr class="sidebar-divider my-2">
+
 <li class="nav-item mt-2">
     <a class="nav-link btn btn-success text-white" href="<?= base_url('admin/generate-schedule') ?>">
         <i class="fas fa-robot me-2"></i>
