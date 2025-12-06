@@ -7,62 +7,72 @@ use CodeIgniter\Model;
 class SectionModel extends Model
 {
     protected $table = 'sections';
-    protected $primaryKey = 'section_id';
+    protected $primaryKey = 'id';
+    protected $useAutoIncrement = true;
+    protected $returnType = 'array';
+    protected $useSoftDeletes = false;
+    protected $protectFields = true;
     protected $allowedFields = [
-        'section_code',
-        'year_level',
-        'course',
-        'section_letter',
+        'section_name',
+        'level',
+        'program',
         'student_count',
-        'status'
+        'semester',
+        'school_year'
     ];
 
-    // Get all sections with details
-    public function getAllSections()
+    // Dates
+    protected $useTimestamps = true;
+    protected $dateFormat = 'datetime';
+    protected $createdField = 'created_at';
+    protected $updatedField = 'updated_at';
+
+    // Validation
+    protected $validationRules = [
+        'section_name' => 'required|max_length[50]',
+        'level' => 'required|max_length[50]',
+        'program' => 'required|max_length[100]',
+        'student_count' => 'required|integer',
+        'semester' => 'required|max_length[50]',
+        'school_year' => 'required|max_length[20]'
+    ];
+
+    protected $validationMessages = [];
+    protected $skipValidation = false;
+    protected $cleanValidationRules = true;
+
+    public function getSectionsByLevel($level)
     {
-        return $this->orderBy('year_level', 'ASC')
-                   ->orderBy('course', 'ASC')
-                   ->orderBy('section_letter', 'ASC')
-                   ->findAll();
+        return $this->where('level', $level)->findAll();
     }
 
-    // Get sections by course
-    public function getSectionsByCourse($course)
+    public function getSectionsBySemester($semester, $schoolYear)
     {
-        return $this->where('course', $course)
-                   ->where('status', 'active')
-                   ->orderBy('year_level', 'ASC')
-                   ->orderBy('section_letter', 'ASC')
-                   ->findAll();
+        return $this->where('semester', $semester)
+                    ->where('school_year', $schoolYear)
+                    ->findAll();
     }
 
-    // Get sections by year level
-    public function getSectionsByYear($yearLevel)
+    public function checkSectionAvailability($sectionId, $dayOfWeek, $startTime, $endTime, $semester, $schoolYear, $excludeScheduleId = null)
     {
-        return $this->where('year_level', $yearLevel)
-                   ->where('status', 'active')
-                   ->orderBy('course', 'ASC')
-                   ->orderBy('section_letter', 'ASC')
-                   ->findAll();
-    }
-
-    // Get active sections for dropdown
-    public function getActiveSections()
-    {
-        return $this->where('status', 'active')
-                   ->orderBy('year_level', 'ASC')
-                   ->orderBy('course', 'ASC')
-                   ->orderBy('section_letter', 'ASC')
-                   ->findAll();
-    }
-
-    // Check if section code exists
-    public function sectionExists($sectionCode, $excludeId = null)
-    {
-        $builder = $this->where('section_code', $sectionCode);
-        if ($excludeId) {
-            $builder->where('section_id !=', $excludeId);
+        $db = \Config\Database::connect();
+        $builder = $db->table('schedules');
+        
+        $builder->where('section_id', $sectionId)
+                ->where('day_of_week', $dayOfWeek)
+                ->where('semester', $semester)
+                ->where('school_year', $schoolYear)
+                ->where('status', 'active')
+                ->groupStart()
+                    ->where("(start_time <= '$startTime' AND end_time > '$startTime')")
+                    ->orWhere("(start_time < '$endTime' AND end_time >= '$endTime')")
+                    ->orWhere("(start_time >= '$startTime' AND end_time <= '$endTime')")
+                ->groupEnd();
+        
+        if ($excludeScheduleId) {
+            $builder->where('id !=', $excludeScheduleId);
         }
-        return $builder->countAllResults() > 0;
+        
+        return $builder->countAllResults() == 0;
     }
 }

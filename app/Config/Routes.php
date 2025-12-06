@@ -5,110 +5,47 @@ use CodeIgniter\Router\RouteCollection;
 /**
  * @var RouteCollection $routes
  */
-
-// Default route - redirect to login
 $routes->get('/', 'Home::index');
 
-// Authentication Routes
-$routes->group('auth', function($routes) {
-    $routes->get('login', 'Auth::login');
-    $routes->post('login', 'Auth::login');
-    $routes->get('register', 'Auth::register');
-    $routes->post('register', 'Auth::register');
-    $routes->get('logout', 'Auth::logout');
-});
+// Dashboard
+$routes->get('/dashboard', 'Dashboard::index');
+$routes->match(['get', 'post'], '/dashboard/generate', 'Dashboard::generateSchedule');
+$routes->get('/dashboard/test-generate', 'Dashboard::testGenerate');
+$routes->get('/dashboard/drafts', 'Dashboard::viewDrafts');
+$routes->post('/dashboard/activate-drafts', 'Dashboard::activateDrafts');
+$routes->post('/dashboard/delete-drafts', 'Dashboard::deleteDrafts');
 
-// Admin Routes
-$routes->group('admin', function($routes) {
-    $routes->get('dashboard', 'AdminController::dashboard');
-    
-    // Admin Profile
-    $routes->get('profile', 'AdminController::profile');
-    $routes->post('profile', 'AdminController::profile');
-    
-    // Teacher Management
-    $routes->get('teachers', 'AdminController::teachers');
-    $routes->get('add-teacher', 'AdminController::addTeacher');
-    $routes->post('add-teacher', 'AdminController::addTeacher');
-    $routes->get('edit-teacher/(:num)', 'AdminController::editTeacher/$1');
-    $routes->post('edit-teacher/(:num)', 'AdminController::editTeacher/$1');
-    $routes->get('delete-teacher/(:num)', 'AdminController::deleteTeacher/$1');
-    
-    // Class Management
-    $routes->get('classes', 'AdminController::classes');
-    $routes->get('add-class', 'AdminController::addClass');
-    $routes->post('add-class', 'AdminController::addClass');
-    $routes->get('edit-class/(:num)', 'AdminController::editClass/$1');
-    $routes->post('edit-class/(:num)', 'AdminController::editClass/$1');
-    $routes->get('delete-class/(:num)', 'AdminController::deleteClass/$1');
-    
-    // Room Management
-    $routes->get('rooms', 'AdminController::rooms');
-    $routes->get('add-room', 'AdminController::addRoom');
-    $routes->post('add-room', 'AdminController::addRoom');
-    $routes->get('edit-room/(:num)', 'AdminController::editRoom/$1');
-    $routes->post('edit-room/(:num)', 'AdminController::editRoom/$1');
-    $routes->get('delete-room/(:num)', 'AdminController::deleteRoom/$1');
-    
-    // Section Management
-    $routes->get('sections', 'AdminController::sections');
-    $routes->get('add-section', 'AdminController::addSection');
-    $routes->post('add-section', 'AdminController::addSection');
-    $routes->get('edit-section/(:num)', 'AdminController::editSection/$1');
-    $routes->post('edit-section/(:num)', 'AdminController::editSection/$1');
-    $routes->get('delete-section/(:num)', 'AdminController::deleteSection/$1');
-    
-    // Schedule Management
-    $routes->get('schedules', 'AdminController::schedules');
-    $routes->get('generate-schedule', 'AdminController::generateSchedule');
-    $routes->post('generate-schedule', 'AdminController::generateSchedule');
-    $routes->get('add-schedule', 'AdminController::addSchedule');
-    $routes->post('add-schedule', 'AdminController::addSchedule');
-    $routes->get('edit-schedule/(:num)', 'AdminController::editSchedule/$1');
-    $routes->post('edit-schedule/(:num)', 'AdminController::editSchedule/$1');
-    $routes->get('delete-schedule/(:num)', 'AdminController::deleteSchedule/$1');
-    $routes->get('export-schedules', 'AdminController::exportSchedules');
+// Teachers
+$routes->get('/teachers', 'Teachers::index');
+$routes->match(['get', 'post'], '/teachers/create', 'Teachers::create');
+$routes->match(['get', 'post'], '/teachers/edit/(:num)', 'Teachers::edit/$1');
+$routes->get('/teachers/delete/(:num)', 'Teachers::delete/$1');
+$routes->get('/teachers/schedule/(:num)', 'Teachers::schedule/$1');
 
-    // Workload Balancing
-    $routes->get('balance-workload', 'AdminController::balanceTeacherWorkload');
-    $routes->post('balance-workload', 'AdminController::balanceTeacherWorkload');
-    $routes->get('balance-workload-preview', 'AdminController::balanceWorkloadPreview');
-    
-    // Conflict Detection and Resolution
-    $routes->get('test-conflict-route', 'AdminController::testConflictRoute');
-    $routes->get('analyze-conflicts', 'AdminController::analyzeConflicts');
-    $routes->post('fix-conflicts', 'AdminController::fixConflicts');
-    
-    // Reports
-    $routes->get('reports', 'AdminController::reports');
-});
+// Subjects
+$routes->get('/subjects', 'Subjects::index');
+$routes->match(['get', 'post'], '/subjects/create', 'Subjects::create');
+$routes->match(['get', 'post'], '/subjects/edit/(:num)', 'Subjects::edit/$1');
+$routes->get('/subjects/delete/(:num)', 'Subjects::delete/$1');
 
-// Teacher Routes
-$routes->group('teacher', function($routes) {
-    $routes->get('dashboard', 'TeacherController::dashboard');
-    $routes->get('schedule', 'TeacherController::schedule');
-    $routes->get('profile', 'TeacherController::profile');
-    $routes->post('profile', 'TeacherController::profile');
-    $routes->get('availability', 'TeacherController::availability');
-    $routes->post('availability', 'TeacherController::availability');
-    $routes->get('request-change', 'TeacherController::requestChange');
-    $routes->post('request-change', 'TeacherController::requestChange');
-});
+// Rooms
+$routes->get('/rooms', 'Rooms::index');
+$routes->match(['get', 'post'], '/rooms/create', 'Rooms::create');
+$routes->match(['get', 'post'], '/rooms/edit/(:num)', 'Rooms::edit/$1');
+$routes->get('/rooms/delete/(:num)', 'Rooms::delete/$1');
 
-// Export Routes
-$routes->group('export', function($routes) {
-    $routes->get('scheduleAsPDF', 'ExportController::scheduleAsPDF');
-    $routes->get('scheduleAsPDF/(:num)', 'ExportController::scheduleAsPDF/$1');
-    $routes->get('reportsAsPDF', 'ExportController::reportsAsPDF');
-});
+// Sections
+$routes->get('/sections', 'Sections::index');
+$routes->match(['get', 'post'], '/sections/create', 'Sections::create');
+$routes->match(['get', 'post'], '/sections/edit/(:num)', 'Sections::edit/$1');
+$routes->get('/sections/delete/(:num)', 'Sections::delete/$1');
+$routes->post('/sections/assign/(:num)', 'Sections::assignSubjects/$1');
 
-// Staff Routes
-$routes->group('staff', function($routes) {
-    $routes->get('dashboard', 'StaffController::dashboard');
-    $routes->get('rooms', 'StaffController::rooms');
-    $routes->get('room-schedule/(:num)', 'StaffController::roomSchedule/$1');
-    $routes->get('attendance', 'StaffController::attendance');
-    $routes->post('attendance', 'StaffController::attendance');
-    $routes->get('resources', 'StaffController::resources');
-    $routes->get('reports', 'StaffController::reports');
-});
+// Schedules
+$routes->get('/schedules', 'Schedules::index');
+$routes->match(['get', 'post'], '/schedules/create', 'Schedules::create');
+$routes->get('/schedules/view/(:num)', 'Schedules::view/$1');
+$routes->get('/schedules/delete/(:num)', 'Schedules::delete/$1');
+$routes->post('/schedules/activate', 'Schedules::activate');
+$routes->post('/schedules/optimize', 'Schedules::optimize');
+$routes->get('/schedules/calendar', 'Schedules::calendar');

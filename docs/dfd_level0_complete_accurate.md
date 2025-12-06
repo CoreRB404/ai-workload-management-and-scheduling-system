@@ -6,16 +6,16 @@
 ### Document Information
 - **System Name:** Smart Class Scheduling System
 - **Diagram Type:** Level 0 Data Flow Diagram
-- **Version:** 2.0 (Accurate to Project Implementation)
-- **Date:** October 20, 2025
+- **Version:** 3.0 (ML-Based Scheduling Only)
+- **Date:** November 28, 2025
 - **Author:** System Development Team
-- **Algorithm Used:** Constraint Satisfaction Programming & Greedy Optimization (NOT Genetic Algorithm)
+- **Algorithm Used:** Machine Learning (ML) Predictions - NO Traditional Algorithms
 
 ---
 
 ## System Overview
 
-The Smart Class Scheduling System is an AI-powered academic scheduling solution that automates the process of creating, managing, and optimizing class schedules using **Constraint Satisfaction Programming and Greedy Optimization Algorithms**. The system handles resource allocation, conflict detection, workload balancing, and comprehensive reporting for educational institutions.
+The Smart Class Scheduling System is a **Machine Learning-powered** academic scheduling solution that uses **ONLY ML predictions** to create, manage, and optimize class schedules. The system leverages trained ML models for intelligent teacher-class-room-time assignments, quality scoring, and schedule optimization. Traditional algorithms (genetic, greedy, constraint satisfaction) have been **completely removed** in favor of pure ML-based decision making.
 
 ---
 
@@ -313,18 +313,21 @@ Label              → Description of data being transferred
 
 ---
 
-### Process 2: AI Schedule Generation
+### Process 2: ML-Based Schedule Generation
 **Input:** Resource data from databases (D2, D3, D4, D5), generation parameters  
-**Process:** Apply **Constraint Satisfaction Programming** and **Best-Fit Algorithm** to generate optimized schedules  
-**Output:** Generated schedules with status AI_ASSIGNED, schedule preview  
-**Code Location:** `app/Libraries/AIScheduler.php` (generateOptimalSchedule method)  
-**Description:** Uses constraint satisfaction programming to create schedules that satisfy all constraints including:
-- Teacher availability and specialization matching
-- Room capacity requirements
-- Time slot optimization
-- Workload distribution using greedy algorithm
-- Prevents conflicts (no double-booking)
+**Process:** Use **Machine Learning predictions** ONLY to generate optimized schedules  
+**Output:** Generated schedules with ML confidence scores, quality metrics  
+**Code Location:** `app/Libraries/AIScheduler.php` (generateOptimalSchedule method using ML)  
+**Description:** Pure ML-based schedule generation - NO traditional algorithms:
+- Uses trained ML models to predict optimal teacher-class-room-time assignments
+- Evaluates all possible combinations using ML confidence scores
+- Selects assignments with highest prediction confidence
+- Teacher specialization and availability considered by ML model
+- Room capacity and suitability predicted by ML
+- Time slot optimization based on ML learning from historical data
+- Prevents conflicts through mandatory constraint checking
 - Supports day-specific or semester-wide scheduling
+- **Requires trained ML model** - will not function without it
 - Option to clear existing schedules before generation
 
 ---
@@ -343,11 +346,17 @@ Label              → Description of data being transferred
 
 ---
 
-### Process 4: Workload Balancing & Optimization
-**Input:** Validated schedules from Process 3, balance requests from Administrator  
-**Process:** Analyze and redistribute teaching loads using greedy balancing algorithm  
-**Output:** Optimized schedules, workload distribution reports  
-**Code Location:** `app/Controllers/AdminController.php` (balanceTeacherWorkload method)  
+### Process 4: Workload Analysis
+**Input:** Validated schedules from Process 3, analysis requests from Administrator  
+**Process:** Analyze teaching loads and provide insights  
+**Output:** Workload distribution reports, ML-based recommendations  
+**Code Location:** `app/Controllers/AdminController.php` (workload analysis methods)  
+**Description:** Analyzes teacher workload distribution:
+- Calculates hours assigned to each teacher
+- Identifies overloaded and underutilized teachers
+- Provides ML-driven insights and recommendations
+- Displays utilization statistics
+- Note: Workload balancing can be done by regenerating schedule with ML  
 **Description:** Ensures equitable distribution of teaching hours and classes:
 - Calculates current workload for each teacher
 - Identifies overloaded and underloaded teachers
@@ -500,25 +509,46 @@ Label              → Description of data being transferred
 
 ---
 
-## Algorithm Details
+## ML-Based Scheduling Details
 
-### AI Scheduling Algorithm (Process 2)
-**Type:** Constraint Satisfaction Programming with Greedy Optimization  
-**NOT:** Genetic Algorithm (as originally documented incorrectly)
+### ML Scheduling Approach (Process 2)
+**Type:** Pure Machine Learning Prediction-Based Scheduling  
+**NO Traditional Algorithms:** All heuristic and greedy algorithms have been removed
 
-**Steps:**
-1. **Data Collection:** Gather all teachers, classes, rooms, sections from databases
-2. **Constraint Definition:** Define hard constraints (no conflicts) and soft constraints (preferences)
-3. **Iterative Assignment:** For each class:
-   - Find suitable teachers (by specialization and availability)
-   - Select teacher with lowest current workload (greedy approach)
-   - Find available room with adequate capacity
-   - Find available time slot
-   - Assign and mark as AI_ASSIGNED
-4. **Validation:** Check all constraints are satisfied
-5. **Optimization:** Run workload balancing if needed
+**How It Works:**
+1. **ML Model Training:** System learns from historical schedule data
+   - Analyzes successful teacher-class-room-time combinations
+   - Learns patterns from manual adjustments and preferences
+   - Builds prediction models using Random Forest & Gradient Boosting
+   
+2. **ML-Based Assignment:** For each class that needs scheduling:
+   - Evaluates ALL possible teacher-room-time combinations
+   - ML model predicts confidence score for each option (0-100%)
+   - Checks mandatory constraints (no conflicts)
+   - Selects combination with highest ML confidence score
+   - Assigns with ML_PREDICTED status and stores confidence score
+   
+3. **Quality Scoring:** After assignment:
+   - ML-based quality scorer evaluates the schedule
+   - Assigns quality score (0-100) and letter grade (A-F)
+   - Factors: conflicts, teacher match, workload, time preferences, room utilization
+   
+4. **Continuous Learning:** System improves over time:
+   - Tracks which assignments are kept vs changed
+   - Learns from administrator's manual adjustments
+   - Retrains model periodically with new data
 
-**Complexity:** O(n * m) where n = classes, m = teachers  
+**Requirements:**
+- Trained ML model (Python scikit-learn)
+- Historical schedule data (20+ schedules minimum)
+- Python environment with required libraries
+
+**Advantages Over Traditional Algorithms:**
+- Learns institution-specific patterns
+- Adapts to user preferences automatically
+- Improves with more data
+- Provides confidence metrics for transparency
+- No hard-coded heuristics  
 **Performance:** Completes within 30 seconds for typical dataset
 
 ---

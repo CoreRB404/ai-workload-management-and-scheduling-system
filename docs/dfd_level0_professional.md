@@ -6,7 +6,7 @@
 ### Document Information
 - **System Name:** Smart Class Scheduling System
 - **Diagram Type:** Level 0 Data Flow Diagram
-- **Version:** 2.0 (Corrected & Simplified)
+- **Version:** 1.0
 - **Date:** October 17, 2025
 - **Author:** System Development Team
 
@@ -14,816 +14,382 @@
 
 ## System Overview
 
-The Smart Class Scheduling System is an AI-powered academic scheduling solution that automates the process of creating, managing, and optimizing class schedules using **Constraint Satisfaction Programming and Greedy Optimization Algorithms**. The system handles resource allocation, conflict detection, workload balancing, and comprehensive reporting for educational institutions.
+The Smart Class Scheduling System is a **Machine Learning-powered** academic scheduling solution that uses **pure ML predictions** to create, manage, and optimize class schedules. The system leverages trained ML models for intelligent resource allocation, conflict detection, and comprehensive reporting for educational institutions.
+
+**Note:** Traditional algorithms (genetic, greedy, constraint satisfaction) have been removed. The system now operates exclusively on ML predictions.
 
 ---
 
 ## DFD Components
 
-### External Entities (Who Uses the System)
+### External Entities
 1. **Administrator** - System administrator with full access to manage resources and schedules
 2. **Teacher** - Faculty member who can view schedules and personal information
 
-### Core Processes (What the System Does)
-1. **Process 0.0** - Authentication & Login
-2. **Process 1.0** - Manage Resources (Teachers/Classes/Rooms/Sections)
-3. **Process 2.0** - AI Schedule Generation (Constraint Satisfaction & Greedy Algorithm)
-4. **Process 3.0** - Conflict Detection & Validation
-5. **Process 4.0** - Workload Balancing & Optimization
-6. **Process 5.0** - Manual Schedule Adjustment
-7. **Process 6.0** - Generate Reports & Analytics
-8. **Process 7.0** - Export to PDF/Excel
-9. **Process 8.0** - View Personal Schedule & Information
+### Core Processes
+1. **Process 1.0** - Manage Resources (Teachers/Classes/Rooms/Sections)
+2. **Process 2.0** - AI Schedule Generation (Genetic Algorithm)
+3. **Process 3.0** - Conflict Detection & Validation
+4. **Process 4.0** - Workload Balancing & Optimization
+5. **Process 5.0** - Manual Schedule Adjustment
+6. **Process 6.0** - Generate Reports & Analytics
+7. **Process 7.0** - Export to PDF/Excel
+8. **Process 8.0** - View Personal Schedule & Information
 
-### Data Stores (Where Data is Saved)
-- **D1: Users** - Login credentials, roles (admin/teacher), email
-- **D2: Teachers** - Faculty information, specialization, availability, max hours/week
-- **D3: Classes** - Course information, subject, hours_per_week, preferred_time
-- **D4: Rooms** - Classroom information, capacity, type (classroom/lab/hall)
-- **D5: Sections** - Student groups, year level, semester
-- **D6: Schedules** - Generated schedules with status (AI_ASSIGNED/MANUAL_ADJUSTED)
+### Data Stores
+- **D1: Users** - User authentication and profile information
+- **D2: Teachers** - Faculty information and availability
+- **D3: Classes** - Course information and requirements
+- **D4: Rooms** - Classroom information and capacity
+- **D5: Sections** - Student groups and class assignments
+- **D6: Schedules** - Generated and finalized schedules
 
 ---
 
 ## Visual Representation
 
 ```
-╔═════════════════════════════════════════════════════════════════════════════════╗
-║                SMART CLASS SCHEDULING SYSTEM - LEVEL 0 DFD                      ║
-║                          (Clean & Easy to Understand)                           ║
-╚═════════════════════════════════════════════════════════════════════════════════╝
+╔═════════════════════════════════════════════════════════════════════════════╗
+║         SMART CLASS SCHEDULING SYSTEM - LEVEL 0 DFD                         ║
+╚═════════════════════════════════════════════════════════════════════════════╝
 
 
-                      EXTERNAL ENTITIES (Users)
-    ┏━━━━━━━━━━━━━━━┓                                    ┏━━━━━━━━━━━━━━━┓
-    ┃               ┃                                    ┃               ┃
-    ┃ Administrator ┃                                    ┃    Teacher    ┃
-    ┃               ┃                                    ┃               ┃
-    ┗━━━━━┯━━━━━━━━━┛                                    ┗━━━━━┯━━━━━━━━━┛
-          │                                                    │
-          │ (1) Login                                          │ (2) Login
-          │ Credentials                                        │ Credentials
-          │                                                    │
-          └────────────────────┬───────────────────────────────┘
-                               │
-                               ▼
-                    ╔══════════════════════╗
-                    ║                      ║
-                    ║   PROCESS 0.0        ║
-                    ║   Authentication     ║◄──(3)──► D1: Users
-                    ║   & Login            ║          (Verify Credentials)
-                    ║                      ║
-                    ╚══════════┬═══════════╝
-                               │
-                               │ (4) Auth Token & Session
-                               │
-          ┌────────────────────┴───────────────────────────┐
-          │                                                │
-          ▼                                                ▼
-    ┏━━━━━━━━━━━━━━━┓                              ┏━━━━━━━━━━━━━━━┓
-    ┃  Admin Panel  ┃                              ┃ Teacher Panel ┃
-    ┗━━━━━┯━━━━━━━━━┛                              ┗━━━━━┯━━━━━━━━━┛
-          │                                                │
-          │                                                │
-          │ (5) CRUD Requests                              │ (22) View Schedule
-          │ (Add/Edit/Delete)                              │ Request
-          │                                                │
-          ▼                                                │
-    ╔══════════════════════╗                               │
-    ║                      ║                               │
-    ║   PROCESS 1.0        ║                               │
-    ║   Manage Resources   ║◄──(6)──► D2: Teachers        │
-    ║   • Teachers         ║◄──(7)──► D3: Classes         │
-    ║   • Classes          ║◄──(8)──► D4: Rooms           │
-    ║   • Rooms            ║◄──(9)──► D5: Sections        │
-    ║   • Sections         ║                               │
-    ║                      ║                               │
-    ╚══════════┬═══════════╝                               │
-               │                                            │
-               │ (10) Resource Data                         │
-               ▼                                            │
-    ╔══════════════════════╗                               │
-    ║                      ║                               │
-    ║   PROCESS 2.0        ║                               │
-    ║   AI Schedule        ║◄──(11)─► D2: Teachers        │
-    ║   Generation         ║◄──(12)─► D3: Classes         │
-    ║   • Constraint       ║◄──(13)─► D4: Rooms           │
-    ║     Satisfaction     ║◄──(14)─► D5: Sections        │
-    ║   • Greedy Algorithm ║──(15)──► D6: Schedules       │
-    ║                      ║          (AI_ASSIGNED)        │
-    ╚══════════┬═══════════╝                               │
-               │                                            │
-               │ (16) Generated Schedules                   │
-               ▼                                            │
-    ╔══════════════════════╗                               │
-    ║                      ║                               │
-    ║   PROCESS 3.0        ║                               │
-    ║   Conflict Detection ║◄──(17)─► D6: Schedules       │
-    ║   & Validation       ║◄──(18)─► D2: Teachers        │
-    ║   • Teacher Conflicts║◄──(19)─► D4: Rooms           │
-    ║   • Room Conflicts   ║                               │
-    ║   • Time Conflicts   ║                               │
-    ║                      ║                               │
-    ╚══════════┬═══════════╝                               │
-               │                                            │
-               │ (20) Conflict Report                       │
-               ▼                                            │
-    ╔══════════════════════╗                               │
-    ║                      ║                               │
-    ║   PROCESS 4.0        ║                               │
-    ║   Workload Balancing ║◄──(21)─► D6: Schedules       │
-    ║   & Optimization     ║◄──(22)─► D2: Teachers        │
-    ║   • Load Distribution║──(23)──► D6: Schedules       │
-    ║   • Greedy Balancing ║          (Updated)           │
-    ║                      ║                               │
-    ╚══════════┬═══════════╝                               │
-               │                                            │
-               │ (24) Workload Report                       │
-               ▼                                            │
-    ╔══════════════════════╗                               │
-    ║                      ║                               │
-    ║   PROCESS 5.0        ║                               │
-    ║   Manual Schedule    ║◄──(25)─► D6: Schedules       │
-    ║   Adjustment         ║◄──(26)─► D2: Teachers        │
-    ║   • Override AI      ║◄──(27)─► D4: Rooms           │
-    ║   • Custom Changes   ║──(28)──► D6: Schedules       │
-    ║                      ║          (MANUAL_ADJUSTED)    │
-    ╚══════════┬═══════════╝                               │
-               │                                            │
-               │ (29) Update Confirmation                   │
-               │                                            │
-          ┌────┴────────────────────────────────────────────┘
-          │                                                 │
-          │ (30) Report Request                             │ (31) Report Request
-          │                                                 │
-          ▼                                                 ▼
-    ╔══════════════════════╗                               │
-    ║                      ║                               │
-    ║   PROCESS 6.0        ║                               │
-    ║   Generate Reports   ║◄──(32)─► D6: Schedules       │
-    ║   & Analytics        ║◄──(33)─► D2: Teachers        │
-    ║   • Dashboard        ║◄──(34)─► D3: Classes         │
-    ║   • Statistics       ║◄──(35)─► D4: Rooms           │
-    ║   • AI vs Manual     ║                               │
-    ║                      ║                               │
-    ╚══════════┬═══════════╝                               │
-               │                                            │
-               │ (36) Reports & Analytics                   │
-               │                                            │
-          ┌────┴────────────────────────────────────────────┘
-          │                                                 │
-          │ (37) Export Request                             │ (38) Export Request
-          │                                                 │
-          ▼                                                 ▼
-    ╔══════════════════════╗                               │
-    ║                      ║                               │
-    ║   PROCESS 7.0        ║                               │
-    ║   Export to          ║◄──(39)─► D6: Schedules       │
-    ║   PDF/Excel          ║◄──(40)─► D2: Teachers        │
-    ║   • PDF (TCPDF)      ║                               │
-    ║   • Excel (PHPSheet) ║                               │
-    ║                      ║                               │
-    ╚══════════┬═══════════╝                               │
-               │                                            │
-               │ (41) PDF/Excel Files                       │
-               │                                            │
-          ┌────┴────────────────────────────────────────────┘
-          │                                                 │
-          ▼                                                 ▼
-    ┏━━━━━━━━━━━━━━━┓                              ┏━━━━━━━━━━━━━━━┓
-    ┃  Admin Gets   ┃                              ┃ Teacher Gets  ┃
-    ┃  Export File  ┃                              ┃  Export File  ┃
-    ┗━━━━━━━━━━━━━━━┛                              ┗━━━━━┯━━━━━━━━━┛
-                                                          │
-                                                          │ (42) View Personal
-                                                          │ Schedule Request
-                                                          │
-                                                          ▼
-                                            ╔══════════════════════╗
-                                            ║                      ║
-                                            ║   PROCESS 8.0        ║
-                                            ║   View Personal      ║◄──(43)─► D6: Schedules
-                                            ║   Schedule & Info    ║◄──(44)─► D1: Users
-                                            ║   • My Schedule      ║◄──(45)─► D2: Teachers
-                                            ║   • Profile Update   ║
-                                            ║                      ║
-                                            ╚══════════┬═══════════╝
-                                                       │
-                                                       │ (46) Personal
-                                                       │ Schedule Display
-                                                       │
-                                                       ▼
-                                            ┏━━━━━━━━━━━━━━━┓
-                                            ┃ Teacher Views ┃
-                                            ┃  Schedule     ┃
-                                            ┗━━━━━━━━━━━━━━━┛
-
-
-═══════════════════════════════════════════════════════════════════════════════
-
-                            DATA STORES (Databases)
-
-    ┌─────────────┐  ┌─────────────┐  ┌─────────────┐  ┌─────────────┐
-    │  D1: Users  │  │ D2: Teachers│  │ D3: Classes │  │  D4: Rooms  │
-    │             │  │             │  │             │  │             │
-    │ • Username  │  │ • Name      │  │ • Subject   │  │ • Room Name │
-    │ • Password  │  │ • Special.  │  │ • Hours/Wk  │  │ • Capacity  │
-    │ • Role      │  │ • Max Hours │  │ • Pref Time │  │ • Type      │
-    └─────────────┘  └─────────────┘  └─────────────┘  └─────────────┘
-
-    ┌─────────────┐  ┌──────────────────────────────────────────────┐
-    │D5: Sections │  │         D6: Schedules                        │
-    │             │  │                                              │
-    │ • Section   │  │ • Schedule_ID                                │
-    │ • Year      │  │ • Teacher_ID, Class_ID, Room_ID, Section_ID │
-    │ • Semester  │  │ • Day_of_Week, Time_Slot                     │
-    └─────────────┘  │ • Status: AI_ASSIGNED / MANUAL_ADJUSTED      │
-                     └──────────────────────────────────────────────┘
+  ┌─────────────────┐                                      ┌──────────────────┐
+  │                 │                                      │                  │
+  │                 │─────(1) Login Credentials──────────>│                  │
+  │                 │                                      │   ╔════════╗    │
+  │                 │<────(2) Authentication Token────────│   ║Database║    │
+  │                 │                                      │   ║ System ║    │
+  │                 │─────(3) Teacher Data───────────────>│   ╚════════╝    │
+  │                 │                                      │                  │
+  │                 │<────(4) Teacher List────────────────│   ┌──────────┐   │
+  │  Administrator  │                                      │   │  Users   │   │
+  │                 │─────(5) Class Data─────────────────>│   │ Teachers │   │
+  │                 │                                      │   │  Classes │   │
+  │                 │<────(6) Class List──────────────────│   │  Rooms   │   │
+  │                 │                                      │   │ Sections │   │
+  │                 │─────(7) Room Data──────────────────>│   │ Schedules│   │
+  │                 │                                      │   └──────────┘   │
+  │                 │<────(8) Room List───────────────────│                  │
+  │                 │                                      │                  │
+  │                 │─────(9) Section Data───────────────>│                  │
+  │                 │                                      │                  │
+  │                 │<───(10) Section List────────────────│                  │
+  │                 │                                      │                  │
+  └────────┬────────┘                                      └─────────┬────────┘
+           │                                                         │
+           │                                                         │
+           │            ┌─────────────────────────────┐             │
+           │            │                             │             │
+           │            │  ┌───────────────────────┐  │             │
+           └───────────>│  │     PROCESS 1.0       │  │<────────────┘
+                        │  │  Manage Resources     │  │
+      (11) Schedule     │  │  ─────────────────    │  │  (12) Resource Data
+         Request        │  │  • Teachers           │  │       • Teacher Availability
+                        │  │  • Classes            │  │       • Class Requirements
+                        │  │  • Rooms              │  │       • Room Availability
+                        │  │  • Sections           │  │       • Section Information
+                        │  │                       │  │
+                        │  └───────────┬───────────┘  │
+                        └──────────────┼──────────────┘
+                                       │
+                                       │ (13) Resource Data
+                                       ▼
+                        ┌──────────────────────────────┐
+                        │                              │
+                        │  ┌────────────────────────┐  │
+                        │  │    PROCESS 2.0         │  │────(14)──> Generated
+                        │  │  AI Schedule Generation│  │             Schedule
+                        │  │  ───────────────────── │  │             Preview
+                        │  │  • Genetic Algorithm   │  │
+                        │  │  • Optimization Engine │  │
+                        │  │  • Constraint Solver   │  │
+                        │  └───────────┬────────────┘  │
+                        └──────────────┼───────────────┘
+                                       │
+                                       │ (15) Generated Schedules
+                                       ▼
+                        ┌──────────────────────────────┐
+                        │                              │
+                        │  ┌────────────────────────┐  │
+                        │  │    PROCESS 3.0         │  │────(16)──> Conflict
+                        │  │  Conflict Detection &  │  │             Report
+                        │  │    Validation          │  │
+                        │  │  ───────────────────── │  │
+                        │  │  • Teacher Conflicts   │  │
+                        │  │  • Room Conflicts      │  │
+                        │  │  • Time Conflicts      │  │
+                        │  └───────────┬────────────┘  │
+                        └──────────────┼───────────────┘
+                                       │
+                                       │ (17) Validated Schedules
+                                       ▼
+                        ┌──────────────────────────────┐
+                        │                              │
+                        │  ┌────────────────────────┐  │
+      (18) Balance      │  │    PROCESS 4.0         │  │────(19)──> Workload
+         Request   ────>│  │  Workload Balancing &  │  │             Analysis
+                        │  │    Optimization        │  │             Report
+                        │  │  ───────────────────── │  │
+                        │  │  • Load Distribution   │  │
+                        │  │  • Fairness Algorithm  │  │
+                        │  └───────────┬────────────┘  │
+                        └──────────────┼───────────────┘
+                                       │
+                                       │ (20) Optimized Schedules
+                                       ▼
+                        ┌──────────────────────────────┐
+                        │                              │
+                        │  ┌────────────────────────┐  │
+      (21) Manual       │  │    PROCESS 5.0         │  │────(22)──> Update
+      Adjustment   ────>│  │  Manual Schedule       │  │             Confirmation
+                        │  │    Adjustment          │  │
+                        │  │  ───────────────────── │  │
+                        │  │  • Override AI         │  │
+                        │  │  • Custom Changes      │  │
+                        │  └───────────┬────────────┘  │
+                        └──────────────┼───────────────┘
+                                       │
+                                       │ (23) Final Schedules
+                                       ▼
+                        ┌──────────────────────────────┐       ┌──────────────┐
+                        │                              │       │              │
+                        │  ┌────────────────────────┐  │       │  ╔════════╗  │
+      (24) Report       │  │    PROCESS 6.0         │  │──(25)─>  ║Database║  │
+         Request   ────>│  │  Generate Reports &    │  │ Schedule ║ System ║  │
+                        │  │    Analytics           │  │<─(26)──  ╚════════╝  │
+                        │  │  ───────────────────── │  │ Statistics            │
+                        │  │  • Dashboard           │  │                       │
+                        │  │  • Statistics          │  │                       │
+                        │  │  • Performance Metrics │  │                       │
+                        │  └───────────┬────────────┘  │                       │
+                        └──────────────┼───────────────┘                       │
+                                       │                                        │
+                                       │ (27) Reports & Analytics               │
+                                       ▼                                        │
+                        ┌──────────────────────────────┐                       │
+                        │                              │                       │
+                        │  ┌────────────────────────┐  │                       │
+      (28) Export       │  │    PROCESS 7.0         │  │────(29)──> PDF/Excel │
+         Request   ────>│  │  Export to PDF/Excel   │  │             Files    │
+                        │  │  ───────────────────── │  │                       │
+                        │  │  • PDF Generation      │  │                       │
+                        │  │  • Excel Export        │  │                       │
+                        │  │  • Format Conversion   │  │                       │
+                        │  └────────────────────────┘  │                       │
+                        └──────────────────────────────┘                       │
+                                       │                                        │
+                                       │ (30) Personal Schedule Data            │
+                                       ▼                                        │
+  ┌─────────────────┐   ┌──────────────────────────────┐                      │
+  │                 │   │                              │                       │
+  │                 │   │  ┌────────────────────────┐  │                       │
+  │                 │<──│  │    PROCESS 8.0         │  │                       │
+  │    Teacher      │   │  │  View Personal         │  │                       │
+  │                 │   │  │  Schedule & Info       │  │                       │
+  │                 │───│  │  ───────────────────── │  │                       │
+  │                 │   │  │  • My Schedule         │  │                       │
+  │                 │   │  │  • Profile Management  │  │                       │
+  │                 │   │  └───────────┬────────────┘  │                       │
+  └────────┬────────┘   └──────────────┼───────────────┘                       │
+           │                           │                                        │
+           │                           │ (31) User Data Request                 │
+           │                           ▼                                        │
+           │            ┌──────────────────────────────┐                       │
+           │            │                              │                       │
+           └───────────>│       ╔════════════╗         │<──────────────────────┘
+      (32) Login        │       ║  Database  ║         │
+      Credentials       │       ║   System   ║         │
+                        │       ╚════════════╝         │
+                        │                              │
+                        └──────────────────────────────┘
+                                       │
+                                       │ (33) Authentication & Data
+                                       ▼
+                              [Teacher Interface]
 ```
 
 ---
 
-## Legend (Symbol Explanation)
+## Data Flow Description
 
-### Symbols Used in DFD:
+### Administrator Data Flows
 
-```
-┏━━━━━━━━┓
-┃ Entity ┃  →  External Entity (Administrator, Teacher)
-┗━━━━━━━━┛      People who use the system
+| Flow # | Source | Destination | Data Description |
+|--------|--------|-------------|------------------|
+| 1 | Administrator | Database System | Login credentials (username, password) |
+| 2 | Database System | Administrator | Authentication token and session data |
+| 3 | Administrator | Database System | Teacher information (name, email, department, availability) |
+| 4 | Database System | Administrator | Complete list of teachers with details |
+| 5 | Administrator | Database System | Class information (subject, code, units, description) |
+| 6 | Database System | Administrator | Complete list of classes with requirements |
+| 7 | Administrator | Database System | Room information (number, capacity, type, building) |
+| 8 | Database System | Administrator | Complete list of available rooms |
+| 9 | Administrator | Database System | Section information (section name, year level, students) |
+| 10 | Database System | Administrator | Complete list of sections |
+| 11 | Administrator | Process 1.0 | Request to generate schedule with parameters |
+| 12 | Database System | Process 1.0 | Aggregated resource data for scheduling |
+| 13 | Process 1.0 | Process 2.0 | Validated resource data for AI processing |
+| 14 | Process 2.0 | Administrator | Preview of AI-generated schedule |
+| 15 | Process 2.0 | Process 3.0 | Generated schedules for validation |
+| 16 | Process 3.0 | Administrator | Conflict detection report with issues |
+| 17 | Process 3.0 | Process 4.0 | Validated schedules for optimization |
+| 18 | Administrator | Process 4.0 | Request to balance workload across teachers |
+| 19 | Process 4.0 | Administrator | Workload analysis and distribution report |
+| 20 | Process 4.0 | Process 5.0 | Optimized schedules for final review |
+| 21 | Administrator | Process 5.0 | Manual adjustments and overrides |
+| 22 | Process 5.0 | Administrator | Confirmation of schedule updates |
+| 23 | Process 5.0 | Database System | Final approved schedules for storage |
+| 24 | Administrator | Process 6.0 | Request for reports and analytics |
+| 25 | Process 6.0 | Database System | Query for statistical data |
+| 26 | Database System | Process 6.0 | Aggregated statistics and metrics |
+| 27 | Process 6.0 | Administrator | Reports, dashboards, and analytics |
+| 28 | Administrator | Process 7.0 | Request to export schedules |
+| 29 | Process 7.0 | Administrator | Generated PDF/Excel files |
 
-╔════════╗
-║Process ║  →  Process (Activities/Operations)
-╚════════╝      What the system does
+### Teacher Data Flows
 
-┌────────┐
-│Database│  →  Data Store (Database)
-└────────┘      Where information is saved
-
-───────>    →  Data Flow (Arrow)
-            Direction of information movement
-
-(1), (2)    →  Flow Numbers
-            Shows the order of operations
-```
-
----
-
-## Complete Data Flow Summary (Step by Step)
-
-### **Phase 1: Login & Authentication**
-| Step | From | To | Data | Description |
-|------|------|-----|------|-------------|
-| 1 | Administrator | Process 0.0 | Login credentials | Admin enters username/password |
-| 2 | Teacher | Process 0.0 | Login credentials | Teacher enters username/password |
-| 3 | Process 0.0 | D1: Users | Verify credentials | System checks if login is correct |
-| 4 | Process 0.0 | Admin/Teacher | Auth token | System grants access |
-
-### **Phase 2: Admin Manages Resources**
-| Step | From | To | Data | Description |
-|------|------|-----|------|-------------|
-| 5 | Administrator | Process 1.0 | CRUD requests | Add/Edit/Delete resources |
-| 6-9 | Process 1.0 | D2-D5 | Resource data | Save to databases (Teachers, Classes, Rooms, Sections) |
-
-### **Phase 3: AI Schedule Generation**
-| Step | From | To | Data | Description |
-|------|------|-----|------|-------------|
-| 10 | Process 1.0 | Process 2.0 | Resource data | Send all resources to AI |
-| 11-14 | D2-D5 | Process 2.0 | Database queries | AI reads from databases |
-| 15 | Process 2.0 | D6: Schedules | AI-generated schedules | Save with status: AI_ASSIGNED |
-
-### **Phase 4: Conflict Detection**
-| Step | From | To | Data | Description |
-|------|------|-----|------|-------------|
-| 16 | Process 2.0 | Process 3.0 | Generated schedules | Send schedules for checking |
-| 17-19 | D6, D2, D4 | Process 3.0 | Schedule data | Check for conflicts |
-| 20 | Process 3.0 | Administrator | Conflict report | Show list of problems |
-
-### **Phase 5: Workload Balancing**
-| Step | From | To | Data | Description |
-|------|------|-----|------|-------------|
-| 21-22 | D6, D2 | Process 4.0 | Schedule & teacher data | Analyze workload |
-| 23 | Process 4.0 | D6: Schedules | Balanced schedules | Update schedules |
-| 24 | Process 4.0 | Administrator | Workload report | Show balance report |
-
-### **Phase 6: Manual Adjustments**
-| Step | From | To | Data | Description |
-|------|------|-----|------|-------------|
-| 25-27 | D6, D2, D4 | Process 5.0 | Current schedules | Load for editing |
-| 28 | Process 5.0 | D6: Schedules | Updated schedules | Save with status: MANUAL_ADJUSTED |
-| 29 | Process 5.0 | Administrator | Confirmation | Changes saved successfully |
-
-### **Phase 7: Reports & Analytics**
-| Step | From | To | Data | Description |
-|------|------|-----|------|-------------|
-| 30-31 | Admin/Teacher | Process 6.0 | Report request | Request to view reports |
-| 32-35 | D6, D2, D3, D4 | Process 6.0 | Statistical data | Gather data from databases |
-| 36 | Process 6.0 | Admin/Teacher | Reports | Display charts and statistics |
-
-### **Phase 8: Export Files**
-| Step | From | To | Data | Description |
-|------|------|-----|------|-------------|
-| 37-38 | Admin/Teacher | Process 7.0 | Export request | Request PDF/Excel download |
-| 39-40 | D6, D2 | Process 7.0 | Schedule data | Get data for export |
-| 41 | Process 7.0 | Admin/Teacher | PDF/Excel files | Download files |
-
-### **Phase 9: Teacher Views Personal Schedule**
-| Step | From | To | Data | Description |
-|------|------|-----|------|-------------|
-| 42 | Teacher | Process 8.0 | View request | Request personal schedule |
-| 43-45 | D6, D1, D2 | Process 8.0 | Personal data | Get teacher-specific info |
-| 46 | Process 8.0 | Teacher | Personal schedule | Display schedule |
+| Flow # | Source | Destination | Data Description |
+|--------|--------|-------------|------------------|
+| 30 | Process 8.0 | Teacher | Personal schedule and information |
+| 31 | Process 8.0 | Database System | Request for teacher-specific data |
+| 32 | Teacher | Database System | Login credentials |
+| 33 | Database System | Teacher | Authentication and personal data |
 
 ---
 
-## Process Descriptions (What Each Process Does)
-
-### Process 0.0: Authentication & Login
-**What it does:** Checks if username and password are correct  
-**Input:** Login credentials from Admin or Teacher  
-**Process:** Verifies against D1: Users database  
-**Output:** Authentication token (access granted) or error message  
-**Real Implementation:** `Auth.php` controller with session management
+## Process Descriptions
 
 ### Process 1.0: Manage Resources
-**What it does:** Admin adds, edits, or deletes teachers, classes, rooms, sections  
-**Input:** CRUD requests from Administrator  
-**Process:** Validates data and saves to appropriate databases  
-**Output:** Confirmation messages, updated resource lists  
-**Real Implementation:** `AdminController.php` methods: `addTeacher()`, `editClass()`, `deleteRoom()`, etc.
+**Input:** CRUD requests from Administrator, Resource lists from Database  
+**Process:** Validate and manage teachers, classes, rooms, and sections  
+**Output:** Updated resource data, Confirmations to Administrator  
+**Description:** Handles all create, read, update, and delete operations for system resources. Validates data integrity and ensures consistency across related entities.
 
 ### Process 2.0: AI Schedule Generation
-**What it does:** Automatically creates class schedules using AI algorithms  
-**Input:** Resource data from databases (teachers, classes, rooms, sections)  
-**Process:** 
-- Uses **Constraint Satisfaction Programming** (not genetic algorithm)
-- **Best-Fit Algorithm** to match teachers with classes
-- **Greedy workload distribution** for fairness
-- Can generate for today only or full semester
-**Output:** Generated schedules saved with status "AI_ASSIGNED"  
-**Real Implementation:** `AIScheduler.php` library with `generateOptimalSchedule()` method
+**Input:** Resource data from Process 1.0  
+**Process:** Apply genetic algorithm to generate optimized schedules  
+**Output:** Generated schedules, Schedule preview  
+**Description:** Uses genetic algorithm optimization to create schedules that satisfy all constraints including teacher availability, room capacity, time slots, and workload distribution.
 
 ### Process 3.0: Conflict Detection & Validation
-**What it does:** Finds scheduling problems automatically  
 **Input:** Generated schedules from Process 2.0  
-**Process:** Checks for:
-- Teacher double-booking (same teacher, 2 classes, same time)
-- Room conflicts (same room, 2 classes, same time)
-- Time slot overlaps
-**Output:** Conflict report with detailed issues  
-**Real Implementation:** Built into `AIScheduler.php` and conflict detection methods
+**Process:** Analyze schedules for conflicts and constraint violations  
+**Output:** Validated schedules, Conflict reports  
+**Description:** Detects and reports conflicts such as teacher double-booking, room overlaps, and time slot violations. Provides detailed conflict analysis to administrators.
 
 ### Process 4.0: Workload Balancing & Optimization
-**What it does:** Makes sure all teachers have fair amount of work  
-**Input:** Current schedules and teacher workload data  
-**Process:** 
-- Analyzes hours per teacher per week
-- Uses greedy balancing algorithm
-- Redistributes classes fairly
-**Output:** Balanced schedules, workload analysis report  
-**Real Implementation:** `AdminController.php` method `balanceTeacherWorkload()`
+**Input:** Validated schedules from Process 3.0, Balance requests  
+**Process:** Analyze and redistribute teaching loads fairly  
+**Output:** Optimized schedules, Workload reports  
+**Description:** Ensures equitable distribution of teaching hours and classes among faculty members while maintaining schedule quality.
 
 ### Process 5.0: Manual Schedule Adjustment
-**What it does:** Admin can change any schedule by hand  
-**Input:** Manual edit requests from Administrator  
-**Process:** 
-- Allows override of AI decisions
-- Validates changes in real-time
-- Updates schedule status to "MANUAL_ADJUSTED"
-**Output:** Updated schedules, confirmation messages  
-**Real Implementation:** `AdminController.php` methods: `addSchedule()`, `editSchedule()`, `deleteSchedule()`
+**Input:** Optimized schedules, Manual adjustment requests  
+**Process:** Apply administrator overrides and custom changes  
+**Output:** Final schedules, Update confirmations  
+**Description:** Allows administrators to manually modify AI-generated schedules, override constraints when necessary, and make custom adjustments.
 
 ### Process 6.0: Generate Reports & Analytics
-**What it does:** Creates charts, statistics, and reports  
-**Input:** Report requests from Admin or Teacher  
-**Process:** 
-- Queries multiple databases
-- Calculates statistics (AI vs Manual, workload, room utilization)
-- Generates charts using Chart.js
+**Input:** Report requests, Database statistics  
+**Process:** Aggregate data and generate analytical reports  
 **Output:** Reports, dashboards, analytics  
-**Real Implementation:** `AdminController.php` dashboard methods, Chart.js visualization
+**Description:** Produces comprehensive reports including schedule statistics, teacher workload analysis, room utilization, and performance metrics.
 
 ### Process 7.0: Export to PDF/Excel
-**What it does:** Downloads schedules as PDF or Excel files  
-**Input:** Export requests from Admin or Teacher  
-**Process:** 
-- Formats schedule data
-- Uses TCPDF for PDF generation
-- Uses PHPSpreadsheet for Excel export
+**Input:** Export requests, Schedule data  
+**Process:** Format and convert data to PDF/Excel  
 **Output:** Downloadable PDF/Excel files  
-**Real Implementation:** `ExportController.php` with methods `scheduleAsPDF()`, `exportAllSchedules()`
+**Description:** Converts schedule and report data into printable PDF documents or editable Excel spreadsheets for distribution and archival.
 
 ### Process 8.0: View Personal Schedule & Information
-**What it does:** Teachers see their own schedules and update profile  
-**Input:** View requests from Teacher  
-**Process:** 
-- Filters schedules for specific teacher
-- Retrieves profile information
-- Allows profile updates
-**Output:** Personal schedule display, profile data  
-**Real Implementation:** `TeacherController.php` with `schedule()` and profile methods
+**Input:** Teacher requests, User authentication  
+**Process:** Retrieve and display teacher-specific information  
+**Output:** Personal schedule, Profile information  
+**Description:** Provides teachers with access to their personal schedules, assigned classes, and profile information. Allows profile updates.
 
 ---
 
-## Data Store Descriptions (Database Tables)
+## Data Store Descriptions
 
 ### D1: Users
-**What it stores:** Login information for all users  
-**Fields:**
-- `user_id` - Unique ID for each user
-- `username` - Login username
-- `password` - Encrypted password (hashed)
-- `email` - User email address
-- `role` - Either "admin" or "teacher"
-**Who uses it:** Process 0.0 (Login), Process 8.0 (Profile)  
-**File:** `app/Models/UserModel.php`
+**Content:** User accounts, authentication credentials, roles, permissions  
+**Access:** Processes 1.0, 8.0  
+**Purpose:** Manage system authentication and user access control
 
 ### D2: Teachers
-**What it stores:** Faculty member information  
-**Fields:**
-- `teacher_id` - Unique ID for each teacher
-- `user_id` - Links to Users table
-- `name` - Teacher's full name
-- `email` - Contact email
-- `specialization` - Subject specialty
-- `department` - Department name
-- `max_hours_per_week` - Maximum teaching hours allowed
-**Who uses it:** All processes (1.0-8.0)  
-**File:** `app/Models/TeacherModel.php`
+**Content:** Faculty information, availability, departments, contact details  
+**Access:** Processes 1.0, 2.0, 3.0, 4.0, 6.0, 8.0  
+**Purpose:** Store comprehensive teacher data for scheduling and reporting
 
 ### D3: Classes
-**What it stores:** Course/subject information  
-**Fields:**
-- `class_id` - Unique ID for each class
-- `class_name` - Full class name
-- `subject` - Subject area
-- `hours_per_week` - Required hours per week
-- `preferred_time` - Preferred schedule time (Morning/Afternoon)
-**Who uses it:** Process 1.0, 2.0, 6.0  
-**File:** `app/Models/ClassModel.php`
+**Content:** Course information, subject codes, units, descriptions, requirements  
+**Access:** Processes 1.0, 2.0, 6.0  
+**Purpose:** Maintain class catalog and curriculum data
 
 ### D4: Rooms
-**What it stores:** Classroom/venue information  
-**Fields:**
-- `room_id` - Unique ID for each room
-- `room_name` - Room number or name
-- `capacity` - Maximum students
-- `type` - Room type (classroom, lab, hall)
-- `building` - Building location
-**Who uses it:** Process 1.0, 2.0, 3.0, 5.0, 6.0  
-**File:** `app/Models/RoomModel.php`
+**Content:** Room details, capacity, type, building, availability  
+**Access:** Processes 1.0, 2.0, 3.0, 6.0  
+**Purpose:** Manage classroom resources and availability
 
 ### D5: Sections
-**What it stores:** Student group information  
-**Fields:**
-- `section_id` - Unique ID for each section
-- `section_code` - Section name/code
-- `year_level` - Grade or year level
-- `semester` - Current semester
-- `student_count` - Number of students
-**Who uses it:** Process 1.0, 2.0, 6.0  
-**File:** `app/Models/SectionModel.php`
+**Content:** Student groups, year levels, section assignments  
+**Access:** Processes 1.0, 2.0, 6.0  
+**Purpose:** Track student sections and class groupings
 
 ### D6: Schedules
-**What it stores:** All generated and finalized schedules  
-**Fields:**
-- `schedule_id` - Unique ID for each schedule entry
-- `class_id` - Which class is scheduled
-- `teacher_id` - Which teacher is assigned
-- `room_id` - Which room is used
-- `section_id` - Which section attends
-- `day_of_week` - Day (Monday, Tuesday, etc.)
-- `time_slot` - Time period (08:00-10:00, etc.)
-- `status` - Either "AI_ASSIGNED" or "MANUAL_ADJUSTED"
-**Who uses it:** Process 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0  
-**File:** `app/Models/ScheduleModel.php`
+**Content:** Generated schedules, time slots, room assignments, teacher assignments  
+**Access:** Processes 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0  
+**Purpose:** Store all schedule data including historical and current schedules
 
 ---
 
-## System Constraints (Rules the System Must Follow)
+## System Constraints
 
-### 1. Time Constraints
-- ⏰ **Class Duration:** Each class is either 2 hours or 3 hours long
-- 🕐 **Operating Hours:** System schedules between 8:00 AM - 5:00 PM
-- ❌ **No Overlaps:** Same teacher or room cannot be in two places at once
-- 📅 **Days:** Schedules for Monday through Saturday
+1. **Time Constraints**
+   - Standard class duration: 1.5 hours or 3 hours
+   - Operating hours: 7:00 AM - 7:00 PM
+   - No overlapping time slots for same teacher or room
 
-### 2. Resource Constraints
-- 👨‍🏫 **Teacher Availability:** Teachers have maximum hours they can teach per week
-- 🏫 **Room Capacity:** Room must be big enough for the section's students
-- 📚 **Teacher Specialization:** Teachers should teach subjects they specialize in
+2. **Resource Constraints**
+   - Teacher availability must be respected
+   - Room capacity must accommodate section size
+   - Maximum teaching hours per teacher per week
 
-### 3. Business Rules
-- ✅ **One Teacher = One Place:** A teacher cannot teach in multiple rooms at the same time
-- ✅ **One Room = One Class:** A room cannot host multiple classes simultaneously
-- ✅ **Complete Schedule:** Every section must have all required classes assigned
-- ⚖️ **Fair Workload:** Teaching hours should be balanced across all teachers
-
-### 4. Schedule Status Rules
-- 🤖 **AI_ASSIGNED:** Schedule was created automatically by the AI
-- ✏️ **MANUAL_ADJUSTED:** Schedule was modified by administrator
+3. **Business Rules**
+   - One teacher cannot teach multiple sections simultaneously
+   - One room cannot host multiple sections simultaneously
+   - Each section must have all required classes assigned
+   - Workload should be balanced across all teachers
 
 ---
 
-## Technical Implementation Details
+## Security Considerations
 
-### **Backend Framework:**
-- **CodeIgniter 4** (PHP Framework)
-- MVC Architecture (Model-View-Controller)
-
-### **Database:**
-- **MySQL** relational database
-- 6 main tables (Users, Teachers, Classes, Rooms, Sections, Schedules)
-
-### **AI Algorithm:**
-- **NOT Genetic Algorithm** (common misconception)
-- **Actual Implementation:**
-  - Constraint Satisfaction Programming
-  - Best-Fit Scheduling Algorithm
-  - Greedy Workload Distribution
-- **Location:** `app/Libraries/AIScheduler.php`
-
-### **Export Libraries:**
-- **TCPDF** - For PDF generation
-- **PHPSpreadsheet** - For Excel export
-
-### **Frontend:**
-- **Bootstrap 5** - UI framework
-- **Chart.js** - For analytics charts
-- **JavaScript** - For interactive features
-
-### **Key Features:**
-- ✅ Session-based authentication
-- ✅ Real-time conflict detection
-- ✅ Workload preview before applying changes
-- ✅ Day-specific or semester-wide scheduling
-- ✅ Option to clear existing schedules
-- ✅ Audit trail for all modifications
+1. **Authentication:** All users must authenticate before accessing the system
+2. **Authorization:** Role-based access control (Administrator vs Teacher)
+3. **Data Integrity:** Validation of all input data before database operations
+4. **Audit Trail:** Logging of all schedule modifications and administrative actions
 
 ---
 
-## How the System Works (Simple Explanation)
+## Performance Requirements
 
-### **For a High School Student to Understand:**
-
-1. **🔐 Login First**
-   - Admin or Teacher enters username and password
-   - System checks if it's correct
-   - If correct, you can use the system
-
-2. **📝 Admin Adds Data (Resources)**
-   - Admin adds teachers (who will teach)
-   - Admin adds classes (what subjects)
-   - Admin adds rooms (where to teach)
-   - Admin adds sections (student groups)
-   - All saved in the database
-
-3. **🤖 AI Creates Schedule Automatically**
-   - Admin clicks "Generate Schedule"
-   - AI looks at all teachers, classes, and rooms
-   - AI creates the best schedule possible
-   - AI tries to avoid conflicts (same teacher in 2 places)
-   - Schedule is saved with tag "AI_ASSIGNED"
-
-4. **⚠️ System Checks for Problems**
-   - Automatically looks for conflicts
-   - Shows list of any problems found
-   - Example: "Teacher John is in Room A and Room B at 8 AM"
-
-5. **⚖️ System Balances Workload**
-   - Makes sure all teachers have fair amount of work
-   - No teacher is overworked or underworked
-   - Shows report of hours per teacher
-
-6. **✏️ Admin Can Make Changes Manually**
-   - Admin can change any schedule by hand
-   - Maybe teacher requested a specific time
-   - Changed schedules are tagged "MANUAL_ADJUSTED"
-
-7. **📊 Everyone Can View Reports**
-   - Charts showing schedules
-   - Statistics (how many AI vs manual)
-   - Both admin and teachers can see reports
-
-8. **📥 Download Schedules**
-   - Anyone can download as PDF or Excel
-   - Print it or save it on computer
-
-9. **👨‍🏫 Teachers View Their Own Schedule**
-   - Teachers log in
-   - See only their own classes
-   - Can update their profile
+1. Schedule generation should complete within 30 seconds for typical dataset
+2. Conflict detection should be real-time during manual adjustments
+3. Reports should generate within 5 seconds
+4. System should support concurrent access by multiple users
 
 ---
 
-## Real-World Example
+## Future Enhancements
 
-**Scenario:** A school needs to schedule 10 classes, 5 teachers, 8 rooms for Monday.
-
-1. **Admin Login** → System checks → ✅ Access granted
-2. **Admin adds data:**
-   - Teacher: "Mr. Smith" (Math specialist, max 20 hours/week)
-   - Class: "Algebra 101" (needs 3 hours/week)
-   - Room: "Room A-101" (capacity 40 students)
-   - Section: "Grade 9-A" (35 students)
-
-3. **Click "Generate Schedule":**
-   - AI sees: Mr. Smith teaches Math, Algebra is Math → Good match!
-   - AI checks: Room A-101 fits 40, section has 35 → Room is big enough!
-   - AI finds: 8:00-10:00 Monday is free for everyone → Perfect!
-   - **Result:** Schedule created: "Mr. Smith teaches Algebra 101 to Grade 9-A in Room A-101, Monday 8-10 AM"
-
-4. **Conflict Check:**
-   - ✅ No conflicts found
-   - Everyone has only one class at a time
-
-5. **Workload Check:**
-   - Mr. Smith: 10 hours this week (under his 20-hour limit) → ✅ Good!
-
-6. **Admin notices:** Principal wants Algebra at afternoon, not morning
-   - Admin manually changes 8-10 AM to 1-3 PM
-   - Status changes to "MANUAL_ADJUSTED"
-
-7. **Reports Generated:**
-   - Dashboard shows: 9 classes AI-scheduled, 1 manually adjusted
-   - Chart shows workload distribution
-
-8. **Download:**
-   - Admin downloads PDF with all schedules
-   - Mr. Smith downloads Excel with just his schedule
+1. Student portal for viewing class schedules
+2. Mobile application for teachers
+3. Integration with learning management systems
+4. Automated notification system for schedule changes
+5. Predictive analytics for resource utilization
 
 ---
 
-## Advantages of This System
-
-### **Why This System is Better Than Manual Scheduling:**
-
-1. **⚡ Speed**
-   - Manual: Takes days or weeks to create schedule
-   - AI System: Creates schedule in seconds
-
-2. **🎯 Accuracy**
-   - Manual: Human errors, forgetting conflicts
-   - AI System: Automatically checks all conflicts
-
-3. **⚖️ Fairness**
-   - Manual: Some teachers get too much work, some too little
-   - AI System: Automatically balances workload
-
-4. **📊 Transparency**
-   - Manual: Hard to track who made changes
-   - AI System: Everything is logged (AI_ASSIGNED vs MANUAL_ADJUSTED)
-
-5. **🔄 Flexibility**
-   - Manual: Hard to make changes after schedule is done
-   - AI System: Easy to adjust, regenerate, or modify anytime
-
-6. **📱 Accessibility**
-   - Manual: Paper schedules, can be lost
-   - AI System: Online access anytime, download as PDF/Excel
-
----
-
-## Security & Privacy
-
-### **How the System Protects Data:**
-
-1. **🔒 Password Protection**
-   - All passwords are encrypted (hashed)
-   - Cannot be read even if database is stolen
-
-2. **👥 Role-Based Access**
-   - Admins can do everything
-   - Teachers can only view their own data
-   - Cannot see other teachers' schedules without permission
-
-3. **📝 Audit Trail**
-   - System logs who made changes and when
-   - Can trace back any modification
-
-4. **✅ Data Validation**
-   - System checks all inputs before saving
-   - Prevents invalid data from breaking the system
-
----
-
-## Performance Standards
-
-### **How Fast Should the System Be:**
-
-- **Login:** Less than 2 seconds
-- **AI Schedule Generation:** Under 30 seconds (for typical school)
-- **Reports:** Under 5 seconds
-- **Export PDF/Excel:** Under 10 seconds
-- **Page Load:** Under 3 seconds
-
-### **System Can Handle:**
-- ✅ 100+ teachers
-- ✅ 500+ classes
-- ✅ 200+ rooms
-- ✅ 1000+ schedules
-- ✅ Multiple users at the same time
-
----
-
-## Future Improvements (What Could Be Added)
-
-1. **📱 Mobile App**
-   - Teachers can check schedules on their phones
-   - Get notifications for changes
-
-2. **👨‍🎓 Student Portal**
-   - Students can view their class schedules
-   - See which teachers and rooms
-
-3. **🔔 Notifications**
-   - Automatic email/SMS when schedule changes
-   - Reminders for upcoming classes
-
-4. **📈 Predictive Analytics**
-   - Predict room utilization for next semester
-   - Suggest optimal number of sections needed
-
-5. **🔗 LMS Integration**
-   - Connect with Learning Management Systems
-   - Auto-create online classes
-
-6. **📅 Calendar Integration**
-   - Sync with Google Calendar, Outlook
-   - Automatic calendar events
-
----
-
-## Comparison: Your DFD Image vs This Document
-
-### **What Your Image Had Right:**
-✅ All major processes present  
-✅ All databases included  
-✅ External entities (Admin, Teacher) correct  
-✅ General flow concept was good  
-
-### **What This Document Fixed:**
-✅ **No overlapping wires** - Clean, easy to follow  
-✅ **Numbered flows** - Can see order (1→2→3...)  
-✅ **Correct algorithm name** - Constraint Satisfaction, NOT genetic  
-✅ **Clear layout** - Top to bottom flow  
-✅ **Detailed explanations** - Every step explained simply  
-✅ **Real-world examples** - Easy to understand scenarios  
-✅ **High school friendly** - Simple language, no jargon  
-
----
-
-## Quick Reference Guide
-
-### **Admin Tasks:**
-1. Login → Dashboard
-2. Add Teachers/Classes/Rooms/Sections
-3. Generate Schedule (AI)
-4. Check Conflicts
-5. Balance Workload
-6. Make Manual Adjustments
-7. View Reports
-8. Export PDF/Excel
-
-### **Teacher Tasks:**
-1. Login → Dashboard
-2. View Personal Schedule
-3. View Reports
-4. Export Personal Schedule
-5. Update Profile
-
-### **System Tasks (Automatic):**
-1. Check login credentials
-2. Generate AI schedules
-3. Detect conflicts
-4. Balance workload
-5. Log all changes
-6. Calculate statistics
-
----
-
-## Glossary (Terms Explained)
-
-- **DFD (Data Flow Diagram):** A picture showing how data moves through a system
-- **External Entity:** People who use the system (Admin, Teacher)
-- **Process:** An activity the system does (Login, Generate Schedule, etc.)
-- **Data Store:** Where information is saved (Database)
-- **Data Flow:** Movement of information (shown by arrows)
-- **CRUD:** Create, Read, Update, Delete (basic database operations)
-- **AI:** Artificial Intelligence (computer makes decisions automatically)
-- **Constraint Satisfaction:** Making sure all rules are followed when creating schedule
-- **Greedy Algorithm:** Takes best available option at each step
-- **Conflict:** When two things need the same resource at the same time
-- **Workload:** Amount of work (teaching hours) assigned to a teacher
-
----
-
-**Document Version:** 2.0 (Corrected & Simplified)  
-**Last Updated:** October 17, 2025  
-**Created By:** System Development Team  
-**Accuracy:** ✅ Matches actual system implementation  
-**Difficulty Level:** 📚 High School Friendly
-
----
-
-**End of Document**
+**Document End**

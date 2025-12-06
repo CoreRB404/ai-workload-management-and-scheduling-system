@@ -12,7 +12,7 @@ CI_ENVIRONMENT = development
 # APP
 #--------------------------------------------------------------------
 
-app.baseURL = 'http://localhost/cccc'
+app.baseURL = 'http://localhost/cccc - Copy/public/'
 app.forceGlobalSecureRequests = false
 app.CSPEnabled = false
 
@@ -21,7 +21,7 @@ app.CSPEnabled = false
 #--------------------------------------------------------------------
 
 database.default.hostname = localhost
-database.default.database = workload_management
+database.default.database = ai_scheduler
 database.default.username = root
 database.default.password = 
 database.default.DBDriver = MySQLi
