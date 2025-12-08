@@ -25,12 +25,18 @@ class Rooms extends BaseController
 
     public function create()
     {
+        if (!$this->currentUser || $this->currentUser['role'] !== 'admin') {
+            return redirect()->to('/auth/login');
+        }
         $data = ['title' => 'Add Room'];
         return view('rooms/create', $data);
     }
 
     public function store()
     {
+        if (!$this->currentUser || $this->currentUser['role'] !== 'admin') {
+            return redirect()->to('/auth/login');
+        }
         $data = [
             'room_number' => $this->request->getPost('room_number'),
             'building' => $this->request->getPost('building'),
@@ -55,6 +61,9 @@ class Rooms extends BaseController
             return redirect()->to(base_url('rooms'))->with('error', 'Room not found');
         }
 
+        if (!$this->currentUser || $this->currentUser['role'] !== 'admin') {
+            return redirect()->to('/auth/login');
+        }
         $data = [
             'title' => 'Edit Room',
             'room' => $room
@@ -65,6 +74,9 @@ class Rooms extends BaseController
 
     public function update($id)
     {
+        if (!$this->currentUser || $this->currentUser['role'] !== 'admin') {
+            return redirect()->to('/auth/login');
+        }
         $room = $this->roomModel->find($id);
 
         if (!$room) {
@@ -89,6 +101,9 @@ class Rooms extends BaseController
 
     public function delete($id)
     {
+        if (!$this->currentUser || $this->currentUser['role'] !== 'admin') {
+            return redirect()->to('/auth/login');
+        }
         if ($this->roomModel->delete($id)) {
             return redirect()->to('/rooms')->with('success', 'Room deleted successfully!');
         } else {

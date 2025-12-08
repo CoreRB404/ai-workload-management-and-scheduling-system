@@ -7,9 +7,12 @@
         <p class="text-muted">Manage and view all schedules</p>
     </div>
     <div class="col-auto">
-        <a href="<?= base_url('schedules/create') ?>" class="btn btn-primary">
-            <i class="fas fa-plus"></i> Create Schedule
-        </a>
+        <?php $userRole = session()->get('user_role') ?? 'guest'; ?>
+        <?php if ($userRole === 'admin'): ?>
+            <a href="<?= base_url('schedules/create') ?>" class="btn btn-primary">
+                <i class="fas fa-plus"></i> Create Schedule
+            </a>
+        <?php endif; ?>
     </div>
 </div>
 
@@ -48,7 +51,7 @@
 </div>
 
 <!-- Actions -->
-<?php if ($status == 'draft' && count($schedules) > 0): ?>
+<?php if ($status == 'draft' && count($schedules) > 0 && in_array($userRole, ['admin', 'program_chair'])): ?>
 <div class="card mb-4">
     <div class="card-body">
         <form method="post" action="<?= base_url('schedules/activate') ?>" class="d-inline">
@@ -63,6 +66,23 @@
             <input type="hidden" name="school_year" value="<?= esc($school_year) ?>">
             <button type="submit" class="btn btn-primary">
                 <i class="fas fa-brain"></i> Optimize with AI
+            </button>
+        </form>
+    </div>
+</div>
+<?php endif; ?>
+
+<?php
+// Show Approve All for Program Chair (always visible; it marks approval for admin dashboard)
+?>
+<?php if ($userRole === 'program_chair'): ?>
+<div class="card mb-4">
+    <div class="card-body">
+        <form method="post" action="<?= base_url('schedules/approveAll') ?>" class="d-inline">
+            <input type="hidden" name="semester" value="<?= esc($semester) ?>">
+            <input type="hidden" name="school_year" value="<?= esc($school_year) ?>">
+            <button type="submit" class="btn btn-success" onclick="return confirm('Approve all displayed schedules and notify admin?')">
+                <i class="fas fa-check-double"></i> Approve All
             </button>
         </form>
     </div>
@@ -128,11 +148,32 @@
                                 <a href="<?= base_url('schedules/view/' . $schedule['id']) ?>" class="btn btn-sm btn-info">
                                     <i class="fas fa-eye"></i>
                                 </a>
-                                <a href="<?= base_url('schedules/delete/' . $schedule['id']) ?>" 
-                                   class="btn btn-sm btn-danger"
-                                   onclick="return confirm('Delete this schedule?')">
-                                    <i class="fas fa-trash"></i>
-                                </a>
+                                <?php if ($userRole === 'admin'): ?>
+                                    <a href="<?= base_url('schedules/edit/' . $schedule['id']) ?>" class="btn btn-sm btn-warning">
+                                        <i class="fas fa-edit"></i>
+                                    </a>
+                                    <a href="<?= base_url('schedules/delete/' . $schedule['id']) ?>" 
+                                       class="btn btn-sm btn-danger"
+                                       onclick="return confirm('Delete this schedule?')">
+                                        <i class="fas fa-trash"></i>
+                                    </a>
+                                <?php endif; ?>
+
+                                <?php if ($userRole === 'program_chair' && $schedule['status'] == 'active'): ?>
+                                    <form method="post" action="<?= base_url('schedules/approve/' . $schedule['id']) ?>" class="d-inline ms-1">
+                                        <button type="submit" class="btn btn-sm btn-success" onclick="return confirm('Approve this schedule and notify admin?')">
+                                            <i class="fas fa-check"></i>
+                                        </button>
+                                    </form>
+                                <?php endif; ?>
+
+                                <?php if ($schedule['status'] !== 'active' && $userRole === 'program_chair'): ?>
+                                    <form method="post" action="<?= base_url('schedules/approve/' . $schedule['id']) ?>" class="d-inline ms-1">
+                                        <button type="submit" class="btn btn-sm btn-success" onclick="return confirm('Approve this schedule and notify admin?')">
+                                            <i class="fas fa-check"></i> Approve
+                                        </button>
+                                    </form>
+                                <?php endif; ?>
                             </td>
                         </tr>
                         <?php endforeach; ?>

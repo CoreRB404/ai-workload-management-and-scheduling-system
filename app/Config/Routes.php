@@ -18,6 +18,7 @@ $routes->post('/dashboard/delete-drafts', 'Dashboard::deleteDrafts');
 // Teachers
 $routes->get('/teachers', 'Teachers::index');
 $routes->match(['get', 'post'], '/teachers/create', 'Teachers::create');
+$routes->post('/teachers/store', 'Teachers::store');
 $routes->match(['get', 'post'], '/teachers/edit/(:num)', 'Teachers::edit/$1');
 $routes->get('/teachers/delete/(:num)', 'Teachers::delete/$1');
 $routes->get('/teachers/schedule/(:num)', 'Teachers::schedule/$1');
@@ -44,8 +45,32 @@ $routes->post('/sections/assign/(:num)', 'Sections::assignSubjects/$1');
 // Schedules
 $routes->get('/schedules', 'Schedules::index');
 $routes->match(['get', 'post'], '/schedules/create', 'Schedules::create');
+$routes->match(['get','post'], '/schedules/request', 'Schedules::request');
+$routes->match(['get', 'post'], '/schedules/edit/(:num)', 'Schedules::edit/$1');
 $routes->get('/schedules/view/(:num)', 'Schedules::view/$1');
 $routes->get('/schedules/delete/(:num)', 'Schedules::delete/$1');
 $routes->post('/schedules/activate', 'Schedules::activate');
 $routes->post('/schedules/optimize', 'Schedules::optimize');
 $routes->get('/schedules/calendar', 'Schedules::calendar');
+// Approvals (Program Chair actions)
+$routes->post('/schedules/approve/(:num)', 'Schedules::approve/$1');
+$routes->post('/schedules/approveAll', 'Schedules::approveAll');
+
+// Auth
+$routes->match(['get', 'post'], '/auth/login', 'Auth::login');
+$routes->get('/auth/logout', 'Auth::logout');
+
+// User management (admin)
+$routes->get('/users', 'Users::index');
+$routes->match(['get', 'post'], '/users/create', 'Users::create');
+$routes->match(['get', 'post'], '/users/edit/(:num)', 'Users::edit/$1');
+$routes->get('/users/delete/(:num)', 'Users::delete/$1');
+// Bulk-create user accounts for existing teachers
+$routes->post('/users/seed-teachers', 'Users::seedTeachers');
+
+// Chatbot routes removed
+
+// Dev tools (local only)
+$routes->get('/devtools/dbstatus', 'DevTools::dbStatus');
+$routes->get('/devtools/test-insert-user', 'DevTools::testInsertUser');
+$routes->match(['get','post'],'/devtools/simulate-create', 'DevTools::simulateCreate');

@@ -80,6 +80,35 @@
     </div>
 </div>
 
+    <!-- Program Chair Approval Marker (read from writable/approvals.json) -->
+    <?php
+        $approvalsFile = WRITEPATH . 'approvals.json';
+        $approvals = [];
+        if (is_file($approvalsFile)) {
+            $contents = @file_get_contents($approvalsFile);
+            $approvals = json_decode($contents, true) ?? [];
+        }
+    ?>
+    <?php if (!empty($approvals)): ?>
+    <div class="row g-4 mb-4">
+        <div class="col-md-12">
+            <div class="card">
+                <div class="card-body">
+                    <h5 class="card-title"><i class="fas fa-check-circle text-success"></i> Program Chair Approvals</h5>
+                    <div class="list-group">
+                        <?php foreach ($approvals as $key => $rec): ?>
+                            <div class="list-group-item">
+                                <strong><?= esc($rec['semester'] ?? $key) ?> — <?= esc($rec['school_year'] ?? '') ?></strong>
+                                <div class="text-muted small">Approved by: <?= esc($rec['approved_by'] ?? 'unknown') ?> (<?= esc($rec['approved_by_role'] ?? '') ?>) on <?= esc(date('M j, Y g:i A', strtotime($rec['approved_at'] ?? date('c')))) ?></div>
+                            </div>
+                        <?php endforeach; ?>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <?php endif; ?>
+
 <!-- Quick Actions -->
 <div class="row g-4">
     <div class="col-md-12">

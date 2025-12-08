@@ -6,6 +6,7 @@ class Home extends BaseController
 {
     public function index()
     {
-        return redirect()->to('/dashboard');
+        // Show landing page by default
+        return view('landing');
     }
 }

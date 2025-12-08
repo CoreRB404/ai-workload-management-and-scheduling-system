@@ -25,12 +25,18 @@ class Subjects extends BaseController
 
     public function create()
     {
+        if (!$this->currentUser || $this->currentUser['role'] !== 'admin') {
+            return redirect()->to('/auth/login');
+        }
         $data = ['title' => 'Add Subject'];
         return view('subjects/create', $data);
     }
 
     public function store()
     {
+        if (!$this->currentUser || $this->currentUser['role'] !== 'admin') {
+            return redirect()->to('/auth/login');
+        }
         $data = [
             'subject_code' => $this->request->getPost('subject_code'),
             'subject_name' => $this->request->getPost('subject_name'),
@@ -54,6 +60,9 @@ class Subjects extends BaseController
             return redirect()->to(base_url('subjects'))->with('error', 'Subject not found');
         }
 
+        if (!$this->currentUser || $this->currentUser['role'] !== 'admin') {
+            return redirect()->to('/auth/login');
+        }
         $data = [
             'title' => 'Edit Subject',
             'subject' => $subject
@@ -64,6 +73,9 @@ class Subjects extends BaseController
 
     public function update($id)
     {
+        if (!$this->currentUser || $this->currentUser['role'] !== 'admin') {
+            return redirect()->to('/auth/login');
+        }
         $subject = $this->subjectModel->find($id);
 
         if (!$subject) {
@@ -87,6 +99,9 @@ class Subjects extends BaseController
 
     public function delete($id)
     {
+        if (!$this->currentUser || $this->currentUser['role'] !== 'admin') {
+            return redirect()->to('/auth/login');
+        }
         if ($this->subjectModel->delete($id)) {
             return redirect()->to('/subjects')->with('success', 'Subject deleted successfully!');
         } else {

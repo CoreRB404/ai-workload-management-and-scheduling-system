@@ -66,6 +66,28 @@
         .content-wrapper {
             padding: 30px;
         }
+        .chatbot-float {
+            position: fixed;
+            bottom: 30px;
+            right: 30px;
+            z-index: 1000;
+        }
+        .chatbot-btn {
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #ec4899 0%, #8b5cf6 100%);
+            color: white;
+            border: none;
+            box-shadow: 0 4px 12px rgba(139, 92, 246, 0.4);
+            font-size: 24px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        .chatbot-btn:hover {
+            transform: scale(1.1);
+            box-shadow: 0 6px 20px rgba(139, 92, 246, 0.6);
+        }
     </style>
 </head>
 <body>
@@ -78,36 +100,81 @@
                         <i class="fas fa-brain"></i> AI Scheduler
                     </h3>
                     <nav class="nav flex-column">
+                        <?php $role = session()->get('user_role') ?? null; ?>
+
                         <a class="nav-link <?= uri_string() == 'dashboard' ? 'active' : '' ?>" href="<?= base_url('dashboard') ?>">
                             <i class="fas fa-home"></i> Dashboard
                         </a>
-                        <a class="nav-link <?= strpos(uri_string(), 'schedules') !== false && strpos(uri_string(), 'drafts') === false ? 'active' : '' ?>" href="<?= base_url('schedules') ?>">
-                            <i class="fas fa-calendar-alt"></i> Active Schedules
-                        </a>
-                        <a class="nav-link <?= strpos(uri_string(), 'drafts') !== false ? 'active' : '' ?>" href="<?= base_url('dashboard/drafts') ?>">
-                            <i class="fas fa-file-alt"></i> Draft Schedules
-                            <span class="ai-badge ms-2">AI</span>
-                        </a>
-                        <a class="nav-link" href="<?= base_url('schedules/calendar') ?>">
-                            <i class="fas fa-table"></i> Calendar View
-                        </a>
-                        <hr class="text-white-50">
-                        <a class="nav-link <?= strpos(uri_string(), 'teachers') !== false ? 'active' : '' ?>" href="<?= base_url('teachers') ?>">
-                            <i class="fas fa-chalkboard-teacher"></i> Teachers
-                        </a>
-                        <a class="nav-link <?= strpos(uri_string(), 'subjects') !== false ? 'active' : '' ?>" href="<?= base_url('subjects') ?>">
-                            <i class="fas fa-book"></i> Subjects
-                        </a>
-                        <a class="nav-link <?= strpos(uri_string(), 'rooms') !== false ? 'active' : '' ?>" href="<?= base_url('rooms') ?>">
-                            <i class="fas fa-door-open"></i> Rooms
-                        </a>
-                        <a class="nav-link <?= strpos(uri_string(), 'sections') !== false ? 'active' : '' ?>" href="<?= base_url('sections') ?>">
-                            <i class="fas fa-users"></i> Sections
-                        </a>
-                        <hr class="text-white-50">
-                        <a class="nav-link" href="<?= base_url('dashboard/generate') ?>">
-                            <i class="fas fa-robot"></i> Generate AI Schedule
-                        </a>
+
+                        <?php if ($role === 'admin'): ?>
+                            <a class="nav-link <?= uri_string() == 'schedules' ? 'active' : '' ?>" href="<?= base_url('schedules') ?>">
+                                <i class="fas fa-calendar-alt"></i> Active Schedules
+                            </a>
+                            <a class="nav-link <?= strpos(uri_string(), 'drafts') !== false ? 'active' : '' ?>" href="<?= base_url('dashboard/drafts') ?>">
+                                <i class="fas fa-file-alt"></i> Draft Schedules
+                                <span class="ai-badge ms-2">AI</span>
+                            </a>
+                            <a class="nav-link <?= uri_string() == 'schedules/calendar' ? 'active' : '' ?>" href="<?= base_url('schedules/calendar') ?>">
+                                <i class="fas fa-table"></i> Calendar View
+                            </a>
+                            <hr class="text-white-50">
+                            <a class="nav-link <?= strpos(uri_string(), 'teachers') !== false ? 'active' : '' ?>" href="<?= base_url('teachers') ?>">
+                                <i class="fas fa-chalkboard-teacher"></i> Teachers
+                            </a>
+                            <a class="nav-link <?= strpos(uri_string(), 'users') !== false ? 'active' : '' ?>" href="<?= base_url('users') ?>">
+                                <i class="fas fa-users-cog"></i> Users
+                            </a>
+                            <a class="nav-link <?= strpos(uri_string(), 'subjects') !== false ? 'active' : '' ?>" href="<?= base_url('subjects') ?>">
+                                <i class="fas fa-book"></i> Subjects
+                            </a>
+                            <a class="nav-link <?= strpos(uri_string(), 'rooms') !== false ? 'active' : '' ?>" href="<?= base_url('rooms') ?>">
+                                <i class="fas fa-door-open"></i> Rooms
+                            </a>
+                            <a class="nav-link <?= strpos(uri_string(), 'sections') !== false ? 'active' : '' ?>" href="<?= base_url('sections') ?>">
+                                <i class="fas fa-users"></i> Sections
+                            </a>
+                            <hr class="text-white-50">
+                            <a class="nav-link" href="<?= base_url('dashboard/generate') ?>">
+                                <i class="fas fa-robot"></i> Generate AI Schedule
+                            </a>
+
+                        <?php elseif ($role === 'dean'): ?>
+                            <a class="nav-link <?= uri_string() == 'schedules' ? 'active' : '' ?>" href="<?= base_url('schedules') ?>">
+                                <i class="fas fa-calendar-alt"></i> Active Schedules
+                            </a>
+                            <a class="nav-link <?= uri_string() == 'schedules/calendar' ? 'active' : '' ?>" href="<?= base_url('schedules/calendar') ?>">
+                                <i class="fas fa-table"></i> Calendar View
+                            </a>
+                            <hr class="text-white-50">
+                            <!-- Dean has view-only access: no CRUD links shown -->
+
+                        <?php elseif ($role === 'program_chair'): ?>
+                            <a class="nav-link <?= uri_string() == 'schedules' ? 'active' : '' ?>" href="<?= base_url('schedules') ?>">
+                                <i class="fas fa-calendar-alt"></i> Active Schedules
+                            </a>
+                            <a class="nav-link <?= uri_string() == 'schedules/calendar' ? 'active' : '' ?>" href="<?= base_url('schedules/calendar') ?>">
+                                <i class="fas fa-table"></i> Calendar View
+                            </a>
+                            <hr class="text-white-50">
+                            <!-- Program Chair has limited management: no Subjects/Sections CRUD in sidebar -->
+
+                        <?php elseif ($role === 'teacher'): ?>
+                            <?php if (session()->get('teacher_id')): ?>
+                                <a class="nav-link" href="<?= base_url('teachers/schedule/' . session()->get('teacher_id')) ?>">
+                                    <i class="fas fa-calendar-check"></i> My Schedule
+                                </a>
+                                <a class="nav-link" href="<?= base_url('schedules/request') ?>">
+                                    <i class="fas fa-envelope-open-text"></i> Request Schedule
+                                </a>
+                            <?php endif; ?>
+                        <?php else: ?>
+                            <!-- Default (visitor) limited nav -->
+                            <?php if (session()->get('teacher_id')): ?>
+                                <a class="nav-link" href="<?= base_url('teachers/schedule/' . session()->get('teacher_id')) ?>">
+                                    <i class="fas fa-calendar-check"></i> My Schedule
+                                </a>
+                            <?php endif; ?>
+                        <?php endif; ?>
                     </nav>
                 </div>
             </div>
@@ -115,6 +182,13 @@
             <!-- Main Content -->
             <div class="col-md-10">
                 <div class="content-wrapper">
+                    <div class="d-flex justify-content-end mb-3">
+                        <?php if (session()->get('user_id')): ?>
+                        <a href="<?= base_url('auth/logout') ?>" class="btn btn-outline-secondary btn-sm">
+                            <i class="fas fa-sign-out-alt"></i> Logout
+                        </a>
+                        <?php endif; ?>
+                    </div>
                     <!-- Alerts -->
                     <?php if (session()->has('success')): ?>
                         <div class="alert alert-success alert-dismissible fade show" role="alert">
@@ -148,6 +222,8 @@
             </div>
         </div>
     </div>
+
+    <!-- AI Assistant button removed -->
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     <script src="https://code.jquery.com/jquery-3.7.0.min.js"></script>

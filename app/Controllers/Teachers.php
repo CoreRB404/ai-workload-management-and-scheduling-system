@@ -25,12 +25,19 @@ class Teachers extends BaseController
 
     public function create()
     {
+        if (!$this->currentUser || $this->currentUser['role'] !== 'admin') {
+            return redirect()->to('/auth/login');
+        }
+
         $data = ['title' => 'Add Teacher'];
         return view('teachers/create', $data);
     }
 
     public function store()
     {
+        if (!$this->currentUser || $this->currentUser['role'] !== 'admin') {
+            return redirect()->to('/auth/login');
+        }
         $data = [
             'employee_id' => $this->request->getPost('employee_id'),
             'first_name' => $this->request->getPost('first_name'),
@@ -62,11 +69,17 @@ class Teachers extends BaseController
             'teacher' => $teacher
         ];
 
+        if (!$this->currentUser || $this->currentUser['role'] !== 'admin') {
+            return redirect()->to('/auth/login');
+        }
         return view('teachers/edit', $data);
     }
 
     public function update($id)
     {
+        if (!$this->currentUser || $this->currentUser['role'] !== 'admin') {
+            return redirect()->to('/auth/login');
+        }
         $teacher = $this->teacherModel->find($id);
 
         if (!$teacher) {
@@ -93,6 +106,9 @@ class Teachers extends BaseController
 
     public function delete($id)
     {
+        if (!$this->currentUser || $this->currentUser['role'] !== 'admin') {
+            return redirect()->to('/auth/login');
+        }
         if ($this->teacherModel->delete($id)) {
             return redirect()->to('/teachers')->with('success', 'Teacher deleted successfully!');
         } else {

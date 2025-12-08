@@ -29,16 +29,102 @@ class Dashboard extends BaseController
         $this->draftScheduleModel = new DraftScheduleModel();
     }
 
+    /**
+     * Safely execute a count or other DB call that might fail due to missing columns/schema.
+     * Returns the result of the callable or 0 on error and logs the exception.
+     */
+    protected function safeCount(callable $fn)
+    {
+        try {
+            return $fn();
+        } catch (\Exception $e) {
+            log_message('error', 'Dashboard::safeCount caught exception: ' . $e->getMessage());
+            return 0;
+        }
+    }
+
     public function index()
     {
+        // Role based dashboard routing
+        $userId = session()->get('user_id');
+        if ($userId) {
+            $userModel = new \App\Models\UserModel();
+            $user = $userModel->find($userId);
+            $role = $user['role'] ?? 'admin';
+
+            switch ($role) {
+                case 'teacher':
+                    // Find teacher's record (assumes teacher_id is set on users when created)
+                    $teacherId = $user['teacher_id'] ?? null;
+                    $semester = $this->request->getGet('semester') ?? 'First Semester';
+                    $schoolYear = $this->request->getGet('school_year') ?? '2024-2025';
+
+                    $schedules = [];
+                    $teacher_name = null;
+                    if ($teacherId) {
+                        $schedules = $this->scheduleModel->getTeacherSchedule($teacherId, $semester, $schoolYear);
+                        $teacherData = $this->teacherModel->find($teacherId);
+                        $teacher_name = $teacherData ? $this->teacherModel->getFullName($teacherData) : null;
+                    }
+
+                    return view('dashboard/teacher', [
+                        'title' => 'Teacher Dashboard',
+                        'schedules' => $schedules,
+                        'teacher_name' => $teacher_name,
+                    ]);
+
+                case 'dean':
+                    $semester = $this->request->getGet('semester') ?? 'First Semester';
+                    $schoolYear = $this->request->getGet('school_year') ?? '2024-2025';
+
+                    // draft_schedules table doesn't have 'status' column; count drafts by semester/year
+                    $pendingDrafts = $this->draftScheduleModel->where('semester', $semester)
+                                                             ->where('school_year', $schoolYear)
+                                                             ->countAllResults();
+
+                    return view('dashboard/dean', [
+                        'title' => 'Dean Dashboard',
+                        'dean_name' => $user['email'],
+                        'total_teachers' => $this->safeCount(function() { return $this->teacherModel->where('status', 'active')->countAllResults(); }),
+                        'total_sections' => $this->safeCount(function() { return $this->sectionModel->countAllResults(); }),
+                        'active_schedules' => $this->safeCount(function() { return $this->scheduleModel->where('status', 'active')->countAllResults(); }),
+                        'pending_drafts' => $pendingDrafts
+                    ]);
+
+                case 'program_chair':
+                    $semester = $this->request->getGet('semester') ?? 'First Semester';
+                    $schoolYear = $this->request->getGet('school_year') ?? '2024-2025';
+                    return view('dashboard/program_chair', [
+                        'title' => 'Program Chair Dashboard',
+                        'user_email' => $user['email'] ?? null,
+                        'total_sections' => $this->safeCount(function() { return $this->sectionModel->countAllResults(); }),
+                        'active_schedules' => $this->safeCount(function() { return $this->scheduleModel->where('status', 'active')->countAllResults(); }),
+                    ]);
+
+                default:
+                    $data = [
+                        'title' => 'AI Schedule Management Dashboard',
+                        'total_teachers' => $this->safeCount(function() { return $this->teacherModel->where('status', 'active')->countAllResults(); }),
+                        'total_subjects' => $this->safeCount(function() { return $this->subjectModel->countAllResults(); }),
+                        'total_rooms' => $this->safeCount(function() { return $this->roomModel->where('status', 'available')->countAllResults(); }),
+                        'total_sections' => $this->safeCount(function() { return $this->sectionModel->countAllResults(); }),
+                        'active_schedules' => $this->safeCount(function() { return $this->scheduleModel->where('status', 'active')->countAllResults(); }),
+                        'ai_generated_schedules' => $this->safeCount(function() { return $this->scheduleModel->where('ai_generated', 1)->countAllResults(); })
+                    ];
+
+                    return view('dashboard', $data);
+            }
+        }
+
+        // If user not logged in, show generic dashboard
         $data = [
             'title' => 'AI Schedule Management Dashboard',
-            'total_teachers' => $this->teacherModel->where('status', 'active')->countAllResults(),
-            'total_subjects' => $this->subjectModel->countAllResults(),
-            'total_rooms' => $this->roomModel->where('status', 'available')->countAllResults(),
-            'total_sections' => $this->sectionModel->countAllResults(),
-            'active_schedules' => $this->scheduleModel->where('status', 'active')->countAllResults(),
-            'ai_generated_schedules' => $this->scheduleModel->where('ai_generated', 1)->countAllResults()
+            'total_teachers' => $this->safeCount(function() { return $this->teacherModel->where('status', 'active')->countAllResults(); }),
+            'total_subjects' => $this->safeCount(function() { return $this->subjectModel->countAllResults(); }),
+            'total_rooms' => $this->safeCount(function() { return $this->roomModel->where('status', 'available')->countAllResults(); }),
+            'total_sections' => $this->safeCount(function() { return $this->sectionModel->countAllResults(); }),
+            'active_schedules' => $this->safeCount(function() { return $this->scheduleModel->where('status', 'active')->countAllResults(); }),
+            'ai_generated_schedules' => $this->safeCount(function() { return $this->scheduleModel->where('ai_generated', 1)->countAllResults(); })
         ];
 
         return view('dashboard', $data);
@@ -128,6 +214,11 @@ class Dashboard extends BaseController
         log_message('info', 'Request URI: ' . $this->request->getUri());
         log_message('info', 'POST data: ' . json_encode($this->request->getPost()));
         
+        $user = $this->currentUser;
+        if (!$user || !in_array($user['role'], ['admin', 'program_chair'])) {
+            return redirect()->back()->with('error', 'Unauthorized: insufficient permissions to activate drafts.');
+        }
+
         if (strtolower($this->request->getMethod()) !== 'post') {
             log_message('error', 'activateDrafts: Invalid request method - ' . $this->request->getMethod());
             return redirect()->back()->with('error', 'Invalid request method: ' . $this->request->getMethod());
@@ -164,6 +255,11 @@ class Dashboard extends BaseController
     {
         log_message('info', 'deleteDrafts called');
         
+        $user = $this->currentUser;
+        if (!$user || $user['role'] !== 'admin') {
+            return redirect()->back()->with('error', 'Unauthorized: only admin can delete drafts.');
+        }
+
         if (strtolower($this->request->getMethod()) !== 'post') {
             log_message('error', 'deleteDrafts: Invalid request method - ' . $this->request->getMethod());
             return redirect()->back()->with('error', 'Invalid request method');

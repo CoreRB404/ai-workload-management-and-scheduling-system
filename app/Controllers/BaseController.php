@@ -38,6 +38,20 @@ abstract class BaseController extends Controller
     protected $helpers = [];
 
     /**
+     * Session instance (declared to avoid dynamic properties deprecation)
+     *
+     * @var \CodeIgniter\Session\SessionInterface|null
+     */
+    protected $session;
+
+    /**
+     * Current logged-in user data
+     *
+     * @var array|null
+     */
+    protected $currentUser = null;
+
+    /**
      * Be sure to declare properties for any property fetch you initialized.
      * The creation of dynamic property is deprecated in PHP 8.2.
      */
@@ -54,5 +68,31 @@ abstract class BaseController extends Controller
         // Preload any models, libraries, etc, here.
 
         // E.g.: $this->session = \Config\Services::session();
+        $this->session = \Config\Services::session();
+
+        // Load current user if logged in
+        // Debug: log request and session user_id for troubleshooting form POSTs
+        try {
+            $uri = (string) $this->request->getUri();
+            $method = $this->request->getMethod();
+            $uid = $this->session->get('user_id');
+            log_message('info', "BaseController::initController request={$method} uri={$uri} session_user_id=" . json_encode($uid));
+        } catch (\Exception $e) {
+            log_message('error', 'BaseController::initController logging failed: ' . $e->getMessage());
+        }
+
+        $this->currentUser = null;
+        if ($this->session->get('user_id')) {
+            $userModel = new \App\Models\UserModel();
+            $this->currentUser = $userModel->find($this->session->get('user_id'));
+            // Ensure session keys reflect the fresh current user data
+            if ($this->currentUser) {
+                $this->session->set('user_role', $this->currentUser['role'] ?? 'admin');
+                $this->session->set('user_email', $this->currentUser['email'] ?? null);
+                if (!empty($this->currentUser['teacher_id'])) {
+                    $this->session->set('teacher_id', $this->currentUser['teacher_id']);
+                }
+            }
+        }
     }
 }

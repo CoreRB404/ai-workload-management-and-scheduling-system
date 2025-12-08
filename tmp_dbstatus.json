@@ -1,0 +1,60 @@
+{
+    "database": "ai_scheduler",
+    "tables": [
+        "draft_schedules",
+        "historical_schedules",
+        "migrations",
+        "rooms",
+        "schedules",
+        "section_subjects",
+        "sections",
+        "subjects",
+        "teachers",
+        "users"
+    ],
+    "users_table": [
+        {
+            "name": "id",
+            "type": "int",
+            "max_length": 11,
+            "primary_key": 1
+        },
+        {
+            "name": "email",
+            "type": "varchar",
+            "max_length": 255,
+            "primary_key": 0
+        },
+        {
+            "name": "password_hash",
+            "type": "varchar",
+            "max_length": 255,
+            "primary_key": 0
+        },
+        {
+            "name": "role",
+            "type": "varchar",
+            "max_length": 50,
+            "primary_key": 0
+        },
+        {
+            "name": "teacher_id",
+            "type": "int",
+            "max_length": 11,
+            "primary_key": 0
+        },
+        {
+            "name": "created_at",
+            "type": "datetime",
+            "max_length": null,
+            "primary_key": 0
+        },
+        {
+            "name": "updated_at",
+            "type": "datetime",
+            "max_length": null,
+            "primary_key": 0
+        }
+    ],
+    "users_count": 14
+}

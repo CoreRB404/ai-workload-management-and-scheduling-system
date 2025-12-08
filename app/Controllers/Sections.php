@@ -44,12 +44,18 @@ class Sections extends BaseController
 
     public function create()
     {
+        if (!$this->currentUser || $this->currentUser['role'] !== 'admin') {
+            return redirect()->to('/auth/login');
+        }
         $data = ['title' => 'Add Section'];
         return view('sections/create', $data);
     }
 
     public function store()
     {
+        if (!$this->currentUser || $this->currentUser['role'] !== 'admin') {
+            return redirect()->to('/auth/login');
+        }
         $data = [
             'section_name' => $this->request->getPost('section_name'),
             'level' => $this->request->getPost('level'),
@@ -74,6 +80,9 @@ class Sections extends BaseController
             return redirect()->to(base_url('sections'))->with('error', 'Section not found');
         }
 
+        if (!$this->currentUser || $this->currentUser['role'] !== 'admin') {
+            return redirect()->to('/auth/login');
+        }
         $data = [
             'title' => 'Edit Section',
             'section' => $section
@@ -84,6 +93,9 @@ class Sections extends BaseController
 
     public function update($id)
     {
+        if (!$this->currentUser || $this->currentUser['role'] !== 'admin') {
+            return redirect()->to('/auth/login');
+        }
         $section = $this->sectionModel->find($id);
 
         if (!$section) {
@@ -108,6 +120,9 @@ class Sections extends BaseController
 
     public function delete($id)
     {
+        if (!$this->currentUser || $this->currentUser['role'] !== 'admin') {
+            return redirect()->to('/auth/login');
+        }
         if ($this->sectionModel->delete($id)) {
             return redirect()->to('/sections')->with('success', 'Section deleted successfully!');
         } else {
@@ -117,6 +132,9 @@ class Sections extends BaseController
     
     public function assignSubjects($sectionId)
     {
+        if (!$this->currentUser || $this->currentUser['role'] !== 'admin') {
+            return redirect()->to('/auth/login');
+        }
         if (strtolower($this->request->getMethod()) !== 'post') {
             return redirect()->back()->with('error', 'Invalid request method');
         }
