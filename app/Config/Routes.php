@@ -52,6 +52,8 @@ $routes->get('/schedules/delete/(:num)', 'Schedules::delete/$1');
 $routes->post('/schedules/activate', 'Schedules::activate');
 $routes->post('/schedules/optimize', 'Schedules::optimize');
 $routes->get('/schedules/calendar', 'Schedules::calendar');
+// Admin: delete all active schedules for a semester/school year
+$routes->post('/schedules/deleteAllActive', 'Schedules::deleteAllActive');
 // Approvals (Program Chair actions)
 $routes->post('/schedules/approve/(:num)', 'Schedules::approve/$1');
 $routes->post('/schedules/approveAll', 'Schedules::approveAll');

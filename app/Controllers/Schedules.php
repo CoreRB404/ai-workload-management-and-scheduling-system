@@ -367,6 +367,51 @@ class Schedules extends BaseController
         }
     }
 
+    /**
+     * Delete all active schedules for a given semester and school year.
+     * Admins and Program Chairs only. Uses POST (or GET fallback) params: semester, school_year
+     */
+    public function deleteAllActive()
+    {
+        $user = $this->currentUser;
+        if (!$user || !in_array($user['role'], ['admin', 'program_chair'])) {
+            return redirect()->to('/schedules')->with('error', 'Unauthorized: insufficient permissions to delete schedules.');
+        }
+
+        $semester = $this->request->getPost('semester') ?? $this->request->getGet('semester');
+        $schoolYear = $this->request->getPost('school_year') ?? $this->request->getGet('school_year');
+
+        if (empty($semester) || empty($schoolYear)) {
+            return redirect()->to('/schedules')->with('error', 'Missing semester or school year');
+        }
+
+        try {
+            // Count first for reporting
+            $count = $this->scheduleModel
+                ->where('semester', $semester)
+                ->where('school_year', $schoolYear)
+                ->where('status', 'active')
+                ->countAllResults();
+
+            if ($count == 0) {
+                return redirect()->to('/schedules?semester=' . urlencode($semester) . '&school_year=' . urlencode($schoolYear))->with('info', 'No active schedules found to delete.');
+            }
+
+            // Delete matching active schedules
+            $this->scheduleModel
+                ->where('semester', $semester)
+                ->where('school_year', $schoolYear)
+                ->where('status', 'active')
+                ->delete();
+
+        } catch (\Throwable $e) {
+            log_message('error', 'DeleteAllActive failed: ' . $e->getMessage());
+            return redirect()->to('/schedules')->with('error', 'Failed to delete active schedules.');
+        }
+
+        return redirect()->to('/schedules?semester=' . urlencode($semester) . '&school_year=' . urlencode($schoolYear))->with('success', "Deleted {$count} active schedules for {$semester} {$schoolYear}.");
+    }
+
     public function optimize()
     {
         $user = $this->currentUser;

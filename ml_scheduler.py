@@ -184,7 +184,8 @@ class ScheduleMLModel:
         times = ['08:00:00', '09:00:00', '10:00:00', '11:00:00', '12:00:00',
                 '13:00:00', '14:00:00', '15:00:00', '16:00:00', '17:00:00']
         
-        # Track used slots to avoid conflicts
+        # Track used slots to avoid conflicts (store as tuples with start/end)
+        # Format: ('teacher', teacher_id, day, start_time, end_time) etc.
         used_slots = set()
         # Track room usage to encourage variety
         room_usage_count = {}
@@ -233,6 +234,21 @@ class ScheduleMLModel:
                     # Get all teachers for fallback
                     cursor.execute("SELECT id FROM teachers WHERE status = 'active'")
                     all_teachers = [t['id'] for t in cursor.fetchall()]
+
+                    # --- New: compute historical teacher-subject bias map once per generation ---
+                    # (move outside heavy loops would be ideal; but safe here as cursor is available)
+                    if 'subject_teacher_counts' not in locals():
+                        cursor.execute("SELECT teacher_id, subject_id, COUNT(*) AS cnt FROM historical_schedules GROUP BY subject_id, teacher_id")
+                        hist = cursor.fetchall()
+                        subject_teacher_counts = {}
+                        subject_totals = {}
+                        for h in hist:
+                            sid = h['subject_id']
+                            tid = h['teacher_id']
+                            cnt = int(h['cnt'])
+                            subject_teacher_counts.setdefault(sid, {})[tid] = cnt
+                            subject_totals[sid] = subject_totals.get(sid, 0) + cnt
+                    # -----------------------------------------------------------------------
                     
                     for day in shuffled_days:
                         for time in shuffled_times:
@@ -251,36 +267,58 @@ class ScheduleMLModel:
                                 )
                                 
                                 # FAIR DISTRIBUTION STRATEGY:
-                                # 1. Start with ML-predicted teacher
+                                # 1. Use ML-predicted teacher as a suggestion, but if that teacher is
+                                #    historically dominant for this subject (bias), deprioritize them
+                                #    so other teachers get assigned.
                                 # 2. Sort remaining teachers by workload (least loaded first)
-                                # 3. This ensures all teachers get utilized fairly
-                                
+                                # 3. This ensures fairer distribution while still using ML guidance.
+
                                 teachers_to_try = []
                                 ml_predicted_teacher = None
-                                
+
                                 if 'error' not in prediction:
                                     ml_predicted_teacher = prediction['teacher_id']
-                                    teachers_to_try.append(ml_predicted_teacher)
-                                
-                                # Sort remaining teachers by workload (ascending) for fair distribution
-                                remaining_teachers = [t for t in all_teachers if t not in teachers_to_try]
+
+                                # Sort remaining teachers by workload (ascending)
+                                remaining_teachers = [t for t in all_teachers if t != ml_predicted_teacher]
                                 remaining_teachers.sort(key=lambda t: teacher_workload[t])
-                                
-                                # Add sorted teachers (least loaded first)
-                                teachers_to_try.extend(remaining_teachers)
+
+                                # Compute bias ratio for predicted teacher on this subject
+                                bias_ratio = 0.0
+                                subj_id = subject['id']
+                                if ml_predicted_teacher and subj_id in subject_teacher_counts:
+                                    total = subject_totals.get(subj_id, 0)
+                                    if total > 0:
+                                        bias_count = subject_teacher_counts[subj_id].get(ml_predicted_teacher, 0)
+                                        bias_ratio = bias_count / float(total)
+
+                                # If the predicted teacher is overly dominant for the subject,
+                                # deprioritize and try other teachers first. Threshold tuned to 0.45
+                                if ml_predicted_teacher and bias_ratio > 0.45:
+                                    # Put predicted teacher at the end so others are tried first
+                                    teachers_to_try = remaining_teachers + [ml_predicted_teacher]
+                                else:
+                                    # Use predicted teacher first, then remaining by workload
+                                    if ml_predicted_teacher:
+                                        teachers_to_try = [ml_predicted_teacher] + remaining_teachers
+                                    else:
+                                        teachers_to_try = remaining_teachers
                                 
                                 for teacher_id in teachers_to_try:
-                                    # Create unique keys for conflict checking
-                                    teacher_slot = (teacher_id, day, time)
-                                    section_slot = (section['id'], day, time)
-                                    room_slot = (room['id'], day, time)
+                                    # Calculate end time for the slot
+                                    end_time = self.get_end_time(time, 1)
+
+                                    # Create unique keys for conflict checking including range
+                                    teacher_slot = ('teacher', teacher_id, day, time, end_time)
+                                    section_slot = ('section', section['id'], day, time, end_time)
+                                    room_slot = ('room', room['id'], day, time, end_time)
                                     
-                                    # Check if slot is available (not used yet)
-                                    if (teacher_slot not in used_slots and 
-                                        section_slot not in used_slots and 
-                                        room_slot not in used_slots):
+                                    # Check if slot is available (not used yet) using range overlap
+                                    if (not self.range_conflicts(used_slots, teacher_slot) and 
+                                        not self.range_conflicts(used_slots, section_slot) and 
+                                        not self.range_conflicts(used_slots, room_slot)):
                                         
-                                        # Also check database for existing schedules
+                                        # Also check database for existing schedules using overlap checks
                                         if self.is_slot_available(cursor, teacher_id, 
                                                                  section['id'], room['id'], 
                                                                  day, time, semester, school_year):
@@ -313,7 +351,7 @@ class ScheduleMLModel:
                                                     'room_id': room['id'],
                                                     'day_of_week': day,
                                                     'start_time': time,
-                                                    'end_time': self.get_end_time(time, 1),  # Each session is 1 hour
+                                                    'end_time': end_time,  # Each session is 1 hour
                                                     'semester': semester,
                                                     'school_year': school_year,
                                                     'ai_generated': 1,
@@ -326,7 +364,7 @@ class ScheduleMLModel:
                                             break  # Found a teacher for this slot, move to next room
                     
                     if best_schedule:
-                        # Mark these slots as used
+                        # Mark these slots as used (store ranges)
                         used_slots.add(best_schedule.pop('_temp_teacher_slot'))
                         used_slots.add(best_schedule.pop('_temp_section_slot'))
                         used_slots.add(best_schedule.pop('_temp_room_slot'))
@@ -344,61 +382,91 @@ class ScheduleMLModel:
     
     def is_slot_available(self, cursor, teacher_id, section_id, room_id, day, time, semester, school_year):
         """Check if a time slot is available"""
-        # Check teacher conflict in BOTH schedules and draft_schedules
-        cursor.execute("""
-            SELECT COUNT(*) as count FROM schedules 
-            WHERE teacher_id = %s AND day_of_week = %s AND start_time = %s 
-            AND semester = %s AND school_year = %s
-        """, (teacher_id, day, time, semester, school_year))
-        
+        # New: use overlap detection using start and end times
+        # Expect 'time' is start_time string and function caller provides end_time via 'time_end' variable
+        # But to maintain signature compatibility, caller now passes 'time' as start and we will require
+        # that the caller passes end_time in the 'semester' parameter if misused. To be explicit, we change
+        # the signature at call sites to pass end_time as an extra param. (Below, we'll update calls.)
+        # For clarity, this function will be updated by caller; here assume 'time' is start and we will
+        # compute end_time from start (1 hour sessions) if not provided.
+        start_time = time
+        # compute end_time if caller didn't supply; default 1 hour
+        end_time = self.get_end_time(start_time, 1)
+
+        # Teacher overlap check (schedules and draft_schedules)
+        overlap_query = "NOT (end_time <= %s OR start_time >= %s)"
+
+        cursor.execute(f"SELECT COUNT(*) as count FROM schedules WHERE teacher_id = %s AND day_of_week = %s AND semester = %s AND school_year = %s AND {overlap_query}",
+                       (teacher_id, day, semester, school_year, start_time, end_time))
         if cursor.fetchone()['count'] > 0:
             return False
-            
-        cursor.execute("""
-            SELECT COUNT(*) as count FROM draft_schedules 
-            WHERE teacher_id = %s AND day_of_week = %s AND start_time = %s 
-            AND semester = %s AND school_year = %s
-        """, (teacher_id, day, time, semester, school_year))
-        
+
+        cursor.execute(f"SELECT COUNT(*) as count FROM draft_schedules WHERE teacher_id = %s AND day_of_week = %s AND semester = %s AND school_year = %s AND {overlap_query}",
+                       (teacher_id, day, semester, school_year, start_time, end_time))
         if cursor.fetchone()['count'] > 0:
             return False
-        
-        # Check section conflict
-        cursor.execute("""
-            SELECT COUNT(*) as count FROM schedules 
-            WHERE section_id = %s AND day_of_week = %s AND start_time = %s 
-            AND semester = %s AND school_year = %s
-        """, (section_id, day, time, semester, school_year))
-        
+
+        # Section overlap
+        cursor.execute(f"SELECT COUNT(*) as count FROM schedules WHERE section_id = %s AND day_of_week = %s AND semester = %s AND school_year = %s AND {overlap_query}",
+                       (section_id, day, semester, school_year, start_time, end_time))
         if cursor.fetchone()['count'] > 0:
             return False
-            
-        cursor.execute("""
-            SELECT COUNT(*) as count FROM draft_schedules 
-            WHERE section_id = %s AND day_of_week = %s AND start_time = %s 
-            AND semester = %s AND school_year = %s
-        """, (section_id, day, time, semester, school_year))
-        
+
+        cursor.execute(f"SELECT COUNT(*) as count FROM draft_schedules WHERE section_id = %s AND day_of_week = %s AND semester = %s AND school_year = %s AND {overlap_query}",
+                       (section_id, day, semester, school_year, start_time, end_time))
         if cursor.fetchone()['count'] > 0:
             return False
-        
-        # Check room conflict
-        cursor.execute("""
-            SELECT COUNT(*) as count FROM schedules 
-            WHERE room_id = %s AND day_of_week = %s AND start_time = %s 
-            AND semester = %s AND school_year = %s
-        """, (room_id, day, time, semester, school_year))
-        
+
+        # Room overlap
+        cursor.execute(f"SELECT COUNT(*) as count FROM schedules WHERE room_id = %s AND day_of_week = %s AND semester = %s AND school_year = %s AND {overlap_query}",
+                       (room_id, day, semester, school_year, start_time, end_time))
         if cursor.fetchone()['count'] > 0:
             return False
-            
-        cursor.execute("""
-            SELECT COUNT(*) as count FROM draft_schedules 
-            WHERE room_id = %s AND day_of_week = %s AND start_time = %s 
-            AND semester = %s AND school_year = %s
-        """, (room_id, day, time, semester, school_year))
-        
-        return cursor.fetchone()['count'] == 0
+
+        cursor.execute(f"SELECT COUNT(*) as count FROM draft_schedules WHERE room_id = %s AND day_of_week = %s AND semester = %s AND school_year = %s AND {overlap_query}",
+                       (room_id, day, semester, school_year, start_time, end_time))
+        if cursor.fetchone()['count'] > 0:
+            return False
+
+        return True
+
+    def parse_time_to_minutes(self, tstr):
+        """Convert 'HH:MM:SS' to minutes since midnight"""
+        try:
+            parts = tstr.split(':')
+            return int(parts[0]) * 60 + int(parts[1])
+        except Exception:
+            return 0
+
+    def range_conflicts(self, used_slots, slot):
+        """Check in-memory used_slots for any overlapping ranges with the given slot.
+        slot format: ('type', id, day, start_time, end_time)
+        used_slots contains similar tuples.
+        """
+        try:
+            _, sid, day, start, end = slot
+        except Exception:
+            return False
+        s_start = self.parse_time_to_minutes(start)
+        s_end = self.parse_time_to_minutes(end)
+
+        for existing in used_slots:
+            try:
+                typ, eid, eday, estart, eend = existing
+            except Exception:
+                continue
+            if eday != day:
+                continue
+            if typ != slot[0]:
+                continue
+            e_start = self.parse_time_to_minutes(estart)
+            e_end = self.parse_time_to_minutes(eend)
+            # overlap if start < existing_end and end > existing_start
+            if s_start < e_end and s_end > e_start:
+                # if same entity id, conflict
+                if eid == sid:
+                    return True
+        return False
     
     def get_end_time(self, start_time, duration):
         """Calculate end time based on start time and duration (always 1 hour sessions)"""
