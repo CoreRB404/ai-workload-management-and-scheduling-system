@@ -68,6 +68,12 @@ class Subjects extends BaseController
             'subject' => $subject
         ];
 
+        // Allow POSTs to this edit page and forward them to update() so
+        // a simple form posting to /subjects/edit/{id} works (case-insensitive method check).
+        if (strtolower($this->request->getMethod()) === 'post') {
+            return $this->update($id);
+        }
+
         return view('subjects/edit', $data);
     }
 

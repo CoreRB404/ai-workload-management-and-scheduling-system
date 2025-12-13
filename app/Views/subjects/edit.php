@@ -18,7 +18,7 @@
 
     <div class="card shadow-sm">
         <div class="card-body">
-            <form action="<?= base_url('subjects/update/' . $subject['id']) ?>" method="POST">
+            <form action="<?= base_url('subjects/edit/' . $subject['id']) ?>" method="POST">
                 <?= csrf_field() ?>
                 
                 <div class="row">

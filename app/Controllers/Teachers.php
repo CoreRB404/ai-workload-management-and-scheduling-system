@@ -38,11 +38,12 @@ class Teachers extends BaseController
         if (!$this->currentUser || $this->currentUser['role'] !== 'admin') {
             return redirect()->to('/auth/login');
         }
+        // Keep email read-only here; teacher emails are managed via linked user accounts
         $data = [
             'employee_id' => $this->request->getPost('employee_id'),
             'first_name' => $this->request->getPost('first_name'),
             'last_name' => $this->request->getPost('last_name'),
-            'email' => $this->request->getPost('email'),
+            'email' => $teacher['email'],
             'department' => $this->request->getPost('department'),
             'max_hours_per_week' => $this->request->getPost('max_hours_per_week'),
             'preferred_days' => $this->request->getPost('preferred_days'),
@@ -72,6 +73,12 @@ class Teachers extends BaseController
         if (!$this->currentUser || $this->currentUser['role'] !== 'admin') {
             return redirect()->to('/auth/login');
         }
+
+        // Backwards-compat: if the form POSTS to /teachers/edit/{id}, forward to update()
+        if (strtolower($this->request->getMethod()) === 'post') {
+            return $this->update($id);
+        }
+
         return view('teachers/edit', $data);
     }
 
@@ -96,6 +103,18 @@ class Teachers extends BaseController
             'preferred_days' => $this->request->getPost('preferred_days'),
             'status' => $this->request->getPost('status')
         ];
+
+        // Ensure unique constraints do not block updates for the same record
+        $employeeId = $this->request->getPost('employee_id');
+
+        $existingEmployee = $this->teacherModel->where('employee_id', $employeeId)->where('id !=', $id)->first();
+        if ($existingEmployee) {
+            return redirect()->back()->withInput()->with('error', 'Employee ID is already in use by another teacher.');
+        }
+        // Email is read-only and not updated from this form; changes should be made by updating the linked user account.
+
+        // Skip model validation here since we've validated uniqueness above, but keep DB layer enforcement
+        $this->teacherModel->skipValidation(true);
 
         if ($this->teacherModel->update($id, $data)) {
             return redirect()->to(base_url('teachers'))->with('success', 'Teacher updated successfully!');

@@ -22,18 +22,27 @@ $routes->post('/teachers/store', 'Teachers::store');
 $routes->match(['get', 'post'], '/teachers/edit/(:num)', 'Teachers::edit/$1');
 $routes->get('/teachers/delete/(:num)', 'Teachers::delete/$1');
 $routes->get('/teachers/schedule/(:num)', 'Teachers::schedule/$1');
+// Accept POSTs to update endpoint for backwards compatibility
+$routes->post('/teachers/update/(:num)', 'Teachers::update/$1');
+$routes->get('/teachers/update/(:num)', 'Teachers::edit/$1');
 
 // Subjects
 $routes->get('/subjects', 'Subjects::index');
 $routes->match(['get', 'post'], '/subjects/create', 'Subjects::create');
 $routes->match(['get', 'post'], '/subjects/edit/(:num)', 'Subjects::edit/$1');
 $routes->get('/subjects/delete/(:num)', 'Subjects::delete/$1');
+// Accept POSTs to update endpoint for backwards compatibility
+$routes->post('/subjects/update/(:num)', 'Subjects::update/$1');
+$routes->get('/subjects/update/(:num)', 'Subjects::edit/$1');
 
 // Rooms
 $routes->get('/rooms', 'Rooms::index');
 $routes->match(['get', 'post'], '/rooms/create', 'Rooms::create');
 $routes->match(['get', 'post'], '/rooms/edit/(:num)', 'Rooms::edit/$1');
 $routes->get('/rooms/delete/(:num)', 'Rooms::delete/$1');
+// Accept POSTs to update endpoint for backwards compatibility
+$routes->post('/rooms/update/(:num)', 'Rooms::update/$1');
+$routes->get('/rooms/update/(:num)', 'Rooms::edit/$1');
 
 // Sections
 $routes->get('/sections', 'Sections::index');
@@ -66,9 +75,13 @@ $routes->get('/auth/logout', 'Auth::logout');
 $routes->get('/users', 'Users::index');
 $routes->match(['get', 'post'], '/users/create', 'Users::create');
 $routes->match(['get', 'post'], '/users/edit/(:num)', 'Users::edit/$1');
+$routes->post('/users/edit/(:num)', 'Users::update/$1');
+$routes->post('/users/update/(:num)', 'Users::update/$1');
+$routes->get('/users/update/(:num)', 'Users::edit/$1');
 $routes->get('/users/delete/(:num)', 'Users::delete/$1');
 // Bulk-create user accounts for existing teachers
 $routes->post('/users/seed-teachers', 'Users::seedTeachers');
+// Temporary debug update route (development only) - secured by dev_key in writable/debug_user_edit_key.txt
 
 // Chatbot routes removed
 

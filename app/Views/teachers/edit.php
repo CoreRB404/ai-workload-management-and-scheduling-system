@@ -18,7 +18,7 @@
 
     <div class="card shadow-sm">
         <div class="card-body">
-            <form action="<?= base_url('teachers/update/' . $teacher['id']) ?>" method="POST">
+            <form action="<?= base_url('teachers/edit/' . $teacher['id']) ?>" method="POST">
                 <?= csrf_field() ?>
                 
                 <div class="row">
@@ -31,7 +31,8 @@
                     <div class="col-md-6 mb-3">
                         <label for="email" class="form-label">Email <span class="text-danger">*</span></label>
                         <input type="email" class="form-control" id="email" name="email" 
-                               value="<?= old('email', $teacher['email']) ?>" required>
+                               value="<?= old('email', $teacher['email']) ?>" readonly aria-readonly="true">
+                        <small class="form-text text-muted">Email is managed through the user's account and cannot be edited here.</small>
                     </div>
                 </div>
 

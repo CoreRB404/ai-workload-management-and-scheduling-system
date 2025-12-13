@@ -18,7 +18,7 @@
 
     <div class="card shadow-sm">
         <div class="card-body">
-            <form action="<?= base_url('rooms/update/' . $room['id']) ?>" method="POST">
+            <form action="<?= base_url('rooms/edit/' . $room['id']) ?>" method="POST">
                 <?= csrf_field() ?>
                 
                 <div class="row">

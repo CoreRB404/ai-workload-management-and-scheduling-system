@@ -478,4 +478,11 @@ class Schedules extends BaseController
 
         return view('schedules/calendar', $data);
     }
+
+    /**
+     * Scan active schedules for conflicts and show results.
+     */
+    // (Scan conflicts feature removed)
+
+    // (Export conflicts feature removed)
 }

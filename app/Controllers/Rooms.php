@@ -69,6 +69,11 @@ class Rooms extends BaseController
             'room' => $room
         ];
 
+        // Accept POSTs to this edit page and forward to update() for compatibility
+        if (strtolower($this->request->getMethod()) === 'post') {
+            return $this->update($id);
+        }
+
         return view('rooms/edit', $data);
     }
 

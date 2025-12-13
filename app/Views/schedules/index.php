@@ -92,6 +92,7 @@
 <?php if ($status == 'active' && count($schedules) > 0 && in_array($userRole, ['admin', 'program_chair'])): ?>
 <div class="card mb-4">
     <div class="card-body">
+        
         <form method="post" action="<?= base_url('schedules/deleteAllActive') ?>" class="d-inline" onsubmit="return confirm('Are you sure you want to DELETE ALL active schedules for <?= esc($semester) ?> <?= esc($school_year) ?>? This action cannot be undone.')">
             <input type="hidden" name="semester" value="<?= esc($semester) ?>">
             <input type="hidden" name="school_year" value="<?= esc($school_year) ?>">

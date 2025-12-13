@@ -7,11 +7,11 @@
         <div class="hero-copy">
             <div style="margin-bottom:10px"><span class="logo-badge">AI Scheduler <span style="font-size:16px;opacity:.95;">✨</span></span></div>
             <h1>Smart scheduling — made simple</h1>
-            <p class="lead">Let AI help you create and manage timetables faster. Try the demo or sign in to your account.</p>
+            <p class="lead">Let AI help you create and manage timetables faster. </p>
 
             <div style="display:flex;gap:12px;align-items:center">
                 <a class="btn-cta" href="<?= site_url('auth/login') ?>">Login</a>
-                <a class="btn-secondary" href="#">Learn more</a>
+                
             </div>
         </div>
 

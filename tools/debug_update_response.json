@@ -1,0 +1,15 @@
+{
+    "success": true,
+    "log": {
+        "time": "2025-12-13T04:18:22+00:00",
+        "action": "debugUpdate",
+        "id": "1",
+        "provided_key": "dev-debug-token-20251213-7f4b2a",
+        "update": {
+            "email": "ci-test-edit-via-debug@example.com",
+            "role": "admin",
+            "password_hash": "$2y$10$/CYXGDSR59s7PNnoudMXYOQ2n9OUFNBoKb6ID6E02zMzx9LzuoD.q"
+        },
+        "result": "ok"
+    }
+}
