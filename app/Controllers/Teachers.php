@@ -43,7 +43,7 @@ class Teachers extends BaseController
             'employee_id' => $this->request->getPost('employee_id'),
             'first_name' => $this->request->getPost('first_name'),
             'last_name' => $this->request->getPost('last_name'),
-            'email' => $teacher['email'],
+            'email' => $this->request->getPost('email'),
             'department' => $this->request->getPost('department'),
             'max_hours_per_week' => $this->request->getPost('max_hours_per_week'),
             'preferred_days' => $this->request->getPost('preferred_days'),

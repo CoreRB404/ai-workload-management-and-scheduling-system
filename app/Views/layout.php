@@ -102,9 +102,15 @@
                     <nav class="nav flex-column">
                         <?php $role = session()->get('user_role') ?? null; ?>
 
+                        <?php if ($role !== 'teacher'): ?>
                         <a class="nav-link <?= uri_string() == 'dashboard' ? 'active' : '' ?>" href="<?= base_url('dashboard') ?>">
                             <i class="fas fa-home"></i> Dashboard
                         </a>
+                        <?php else: ?>
+                        <a class="nav-link <?= uri_string() == 'schedules/calendar' ? 'active' : '' ?>" href="<?= base_url('schedules/calendar') ?>">
+                            <i class="fas fa-table"></i> Calendar of Schedules
+                        </a>
+                        <?php endif; ?>
 
                         <?php if ($role === 'admin'): ?>
                             <a class="nav-link <?= uri_string() == 'schedules' ? 'active' : '' ?>" href="<?= base_url('schedules') ?>">

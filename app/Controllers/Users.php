@@ -42,20 +42,20 @@ class Users extends BaseController
         helper('form');
 
         if ($this->request->getMethod() === 'post') {
-            // Log incoming edit attempt for debugging
-            log_message('info', 'Users::edit POST received for id=' . $id);
+            // Log incoming create attempt for debugging (no user id yet)
+            log_message('info', 'Users::create POST received');
             $postData = $this->request->getPost();
             $safePost = $postData;
             if (isset($safePost['password'])) $safePost['password'] = '***';
-            log_message('info', 'Users::edit POST data: ' . json_encode($safePost));
+            log_message('info', 'Users::create POST data: ' . json_encode($safePost));
 
             // Also write a small debug file to WRITEPATH so we can confirm POST arrived
             try {
                 $dbg = WRITEPATH . 'debug_user_edit.json';
-                $d = [ 'time' => date('c'), 'id' => $id, 'post' => $safePost ];
+                $d = [ 'time' => date('c'), 'action' => 'create', 'post' => $safePost ];
                 file_put_contents($dbg, json_encode($d, JSON_PRETTY_PRINT));
             } catch (\Throwable $e) {
-                log_message('error', 'Users::edit failed writing debug file: ' . $e->getMessage());
+                log_message('error', 'Users::create failed writing debug file: ' . $e->getMessage());
             }
 
             // Log incoming create attempt for debugging

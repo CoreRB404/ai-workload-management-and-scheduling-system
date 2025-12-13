@@ -441,7 +441,37 @@ class Schedules extends BaseController
         $semester = $this->request->getGet('semester') ?? 'First Semester';
         $schoolYear = $this->request->getGet('school_year') ?? '2024-2025';
 
-        $schedules = $this->scheduleModel->getSchedulesBySemester($semester, $schoolYear, 'active');
+        // If the current user is a teacher, show only their schedules.
+        $user = $this->currentUser;
+        $requestedTeacher = $this->request->getGet('teacher_id');
+
+        if ($user && $user['role'] === 'teacher' && !empty($user['teacher_id'])) {
+            $schedules = $this->scheduleModel->getTeacherSchedule($user['teacher_id'], $semester, $schoolYear);
+        } elseif (!empty($requestedTeacher) && $user && in_array($user['role'], ['admin', 'program_chair', 'dean'])) {
+            // Allow privileged users to view a specific teacher's calendar via ?teacher_id=
+            $schedules = $this->scheduleModel->getTeacherSchedule($requestedTeacher, $semester, $schoolYear);
+        } else {
+            $schedules = $this->scheduleModel->getSchedulesBySemester($semester, $schoolYear, 'active');
+        }
+
+        // Enrich schedules with section data if program is missing (fallback to SectionModel)
+        $sectionModel = new \App\Models\SectionModel();
+        $sectionCache = [];
+        foreach ($schedules as &$schedule) {
+            if ((empty($schedule['program']) || $schedule['program'] === null) && !empty($schedule['section_id'])) {
+                $sid = $schedule['section_id'];
+                if (!isset($sectionCache[$sid])) {
+                    $sectionCache[$sid] = $sectionModel->find($sid);
+                }
+                if (!empty($sectionCache[$sid])) {
+                    $sec = $sectionCache[$sid];
+                    $schedule['program'] = $schedule['program'] ?? ($sec['program'] ?? '');
+                    $schedule['section_name'] = $schedule['section_name'] ?? ($sec['section_name'] ?? null);
+                    $schedule['level'] = $schedule['level'] ?? ($sec['level'] ?? null);
+                }
+            }
+        }
+        unset($schedule);
 
         // Organize schedules by day and time for calendar view
         $calendar = [];
