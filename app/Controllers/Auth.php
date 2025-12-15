@@ -91,6 +91,14 @@ class Auth extends BaseController
                     $this->session->set('teacher_id', $user['teacher_id']);
                 }
                 log_message('info', 'Auth login: session_set for user_id=' . $user['id']);
+                // Teachers should go directly to the calendar view rather than
+                // the teacher-specific dashboard. Other roles continue to the
+                // admin/dashboard landing.
+                $role = strtolower($user['role'] ?? '');
+                if ($role === 'teacher') {
+                    return redirect()->to('/schedules/calendar');
+                }
+
                 return redirect()->to('/dashboard');
             }
 

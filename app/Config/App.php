@@ -16,7 +16,54 @@ class App extends BaseConfig
      *
      * E.g., http://example.com/
      */
-    public string $baseURL = 'http://localhost/cccc';
+    /**
+     * Leave empty so we can detect at runtime from the incoming Host header
+     * when serving HTTP requests (useful for tunnels). Falls back to localhost.
+     */
+    public string $baseURL = '';
+
+    public function __construct()
+    {
+        // When running under a web server, construct baseURL from the request
+        if (php_sapi_name() !== 'cli' && !empty($_SERVER['HTTP_HOST'])) {
+            $https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (isset($_SERVER['SERVER_PORT']) && (int) $_SERVER['SERVER_PORT'] === 443);
+            $scheme = $https ? 'https' : 'http';
+            $host = $_SERVER['HTTP_HOST'];
+            $scriptName = $_SERVER['SCRIPT_NAME'] ?? '';
+
+            // Normalize directory and URL-encode each path segment to avoid
+            // creating invalid URLs when the filesystem path contains spaces
+            // or other characters that are not allowed in URLs.
+            $dir = rtrim(str_replace('\\', '/', dirname($scriptName)), '/');
+            $trimmed = trim($dir, '/');
+            if ($trimmed === '') {
+                $path = '/';
+            } else {
+                $parts = array_map('rawurlencode', explode('/', $trimmed));
+                $path = '/' . implode('/', $parts) . '/';
+            }
+
+            $this->baseURL = $scheme . '://' . $host . $path;
+        }
+
+        // Ensure we always have a valid URL for CLI or when detection fails
+        if (empty($this->baseURL)) {
+            $this->baseURL = 'http://localhost/';
+        }
+
+        // Set cookie flags to match detected scheme. Browsers require
+        // SameSite=None cookies to also have Secure=true. This ensures
+        // session and CSRF cookies work when the app is accessed via
+        // an HTTPS tunnel (loca.lt, ngrok) while remaining permissive
+        // for local HTTP development.
+        if (isset($https) && $https) {
+            $this->cookieSecure = true;
+            $this->cookieSameSite = 'None';
+        } else {
+            $this->cookieSecure = false;
+            $this->cookieSameSite = 'Lax';
+        }
+    }
 
     /**
      * Allowed Hostnames in the Site URL other than the hostname in the baseURL.
@@ -199,4 +246,17 @@ class App extends BaseConfig
      * @see http://www.w3.org/TR/CSP/
      */
     public bool $CSPEnabled = false;
+
+    /**
+     * --------------------------------------------------------------------------
+     * Cookie Settings
+     * --------------------------------------------------------------------------
+     * Explicitly declare cookie-related settings so we can adjust them at
+     * runtime for HTTPS tunnels (loca.lt/ngrok) where SameSite/secure flags
+     * affect whether the session cookie is returned by browsers.
+     */
+    public string $cookiePrefix = '';
+    public string $cookieDomain = '';
+    public bool $cookieSecure = false;
+    public string $cookieSameSite = 'Lax';
 }

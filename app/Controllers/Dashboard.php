@@ -27,6 +27,7 @@ class Dashboard extends BaseController
         $this->roomModel = new RoomModel();
         $this->sectionModel = new SectionModel();
         $this->draftScheduleModel = new DraftScheduleModel();
+        helper('school_year');
     }
 
     /**
@@ -57,7 +58,7 @@ class Dashboard extends BaseController
                     // Find teacher's record (assumes teacher_id is set on users when created)
                     $teacherId = $user['teacher_id'] ?? null;
                     $semester = $this->request->getGet('semester') ?? 'First Semester';
-                    $schoolYear = $this->request->getGet('school_year') ?? '2024-2025';
+                    $schoolYear = $this->request->getGet('school_year') ?? default_school_year();
 
                     $schedules = [];
                     $teacher_name = null;
@@ -75,7 +76,7 @@ class Dashboard extends BaseController
 
                 case 'dean':
                     $semester = $this->request->getGet('semester') ?? 'First Semester';
-                    $schoolYear = $this->request->getGet('school_year') ?? '2024-2025';
+                    $schoolYear = $this->request->getGet('school_year') ?? default_school_year();
 
                     // draft_schedules table doesn't have 'status' column; count drafts by semester/year
                     $pendingDrafts = $this->draftScheduleModel->where('semester', $semester)
@@ -88,12 +89,14 @@ class Dashboard extends BaseController
                         'total_teachers' => $this->safeCount(function() { return $this->teacherModel->where('status', 'active')->countAllResults(); }),
                         'total_sections' => $this->safeCount(function() { return $this->sectionModel->countAllResults(); }),
                         'active_schedules' => $this->safeCount(function() { return $this->scheduleModel->where('status', 'active')->countAllResults(); }),
+                        'total_subjects' => $this->safeCount(function() { return $this->subjectModel->countAllResults(); }),
+                        'total_rooms' => $this->safeCount(function() { return $this->roomModel->where('status', 'available')->countAllResults(); }),
                         'pending_drafts' => $pendingDrafts
                     ]);
 
                 case 'program_chair':
                     $semester = $this->request->getGet('semester') ?? 'First Semester';
-                    $schoolYear = $this->request->getGet('school_year') ?? '2024-2025';
+                    $schoolYear = $this->request->getGet('school_year') ?? default_school_year();
                     return view('dashboard/program_chair', [
                         'title' => 'Program Chair Dashboard',
                         'user_email' => $user['email'] ?? null,
@@ -169,15 +172,159 @@ class Dashboard extends BaseController
         }
 
         log_message('info', 'Showing generate form');
-        $data = ['title' => 'Generate AI Schedule'];
+
+        // Load latest ML training status if present so the UI can show persistent info
+        $mlStatus = null;
+        try {
+            $statusPath = WRITEPATH . 'ml_training_status.json';
+            if (is_file($statusPath)) {
+                $contents = file_get_contents($statusPath);
+                $mlStatus = json_decode($contents, true) ?: null;
+            }
+        } catch (\Throwable $e) {
+            log_message('error', 'Failed to read ML training status: ' . $e->getMessage());
+        }
+
+        $data = ['title' => 'Generate AI Schedule', 'ml_status' => $mlStatus];
         return view('generate_schedule', $data);
+    }
+
+    /**
+     * Trigger ML training from the web UI. Runs `ml_scheduler.py train` using the project's venv python.
+     * Accessible to admin and program_chair only.
+     */
+    public function trainModel()
+    {
+        $user = $this->currentUser;
+        if (!$user || !in_array($user['role'], ['admin', 'program_chair'])) {
+            return redirect()->back()->with('error', 'Unauthorized: insufficient permissions to train model.');
+        }
+
+        if (strtolower($this->request->getMethod()) !== 'post') {
+            return redirect()->back()->with('error', 'Invalid request method');
+        }
+
+        // Build command using project venv if available
+        $projectRoot = realpath(__DIR__ . '/../../');
+        $venvPython = $projectRoot . DIRECTORY_SEPARATOR . '.venv' . DIRECTORY_SEPARATOR . 'Scripts' . DIRECTORY_SEPARATOR . 'python.exe';
+        $pythonCmd = is_file($venvPython) ? $venvPython : 'python';
+        $scriptPath = $projectRoot . DIRECTORY_SEPARATOR . 'ml_scheduler.py';
+
+        $cmd = escapeshellarg($pythonCmd) . ' ' . escapeshellarg($scriptPath) . ' train 2>&1';
+
+        try {
+            log_message('info', 'Dashboard::trainModel executing: ' . $cmd);
+            $output = shell_exec($cmd);
+            log_message('info', 'Dashboard::trainModel output: ' . substr($output, 0, 2000));
+
+            // Try to parse last JSON line for summary info
+            $lines = preg_split('/\r?\n/', trim($output));
+            $lastJson = null;
+            for ($i = count($lines) - 1; $i >= 0; $i--) {
+                $line = trim($lines[$i]);
+                if (strlen($line) && ($line[0] === '{' || $line[0] === '[')) {
+                    $lastJson = $line;
+                    break;
+                }
+            }
+
+            $message = 'Training finished.';
+            $accuracy = null;
+            $files = [];
+            if ($lastJson) {
+                $decoded = json_decode($lastJson, true);
+                if (json_last_error() === JSON_ERROR_NONE) {
+                    if (!empty($decoded['success']) && isset($decoded['accuracy'])) {
+                        $accuracy = is_numeric($decoded['accuracy']) ? (float)$decoded['accuracy'] : null;
+                        $message = "Model trained successfully.";
+                    }
+                    if (!empty($decoded['files'])) {
+                        $files = (array)$decoded['files'];
+                    }
+                    if (!empty($decoded['message'])) {
+                        $message = $decoded['message'];
+                    }
+                }
+            }
+
+            $trainedAt = date('c');
+
+            // Persist training metadata so UI can show latest status across reloads
+            try {
+                $status = [
+                    'success' => true,
+                    'message' => $message,
+                    'accuracy' => $accuracy,
+                    'files' => $files,
+                    'trained_at' => $trainedAt,
+                    'rows' => isset($decoded['rows']) ? $decoded['rows'] : null
+                ];
+                $statusPath = WRITEPATH . 'ml_training_status.json';
+                @file_put_contents($statusPath, json_encode($status, JSON_PRETTY_PRINT));
+
+                // If an automated evaluation report exists, attach CV and test accuracies
+                $evalPath = WRITEPATH . 'ml_evaluation_report.json';
+                if (is_file($evalPath)) {
+                    try {
+                        $evalContents = file_get_contents($evalPath);
+                        $eval = json_decode($evalContents, true);
+                        if (json_last_error() === JSON_ERROR_NONE) {
+                            if (isset($eval['cv_mean_accuracy'])) {
+                                $status['cv_mean'] = $eval['cv_mean_accuracy'];
+                            } elseif (isset($eval['cv_mean'])) {
+                                $status['cv_mean'] = $eval['cv_mean'];
+                            }
+                            if (isset($eval['test_accuracy'])) {
+                                $status['test_accuracy'] = $eval['test_accuracy'];
+                            }
+                        }
+                        // write back enriched status
+                        @file_put_contents($statusPath, json_encode($status, JSON_PRETTY_PRINT));
+                    } catch (\Throwable $e) {
+                        log_message('error', 'Failed to read evaluation report: ' . $e->getMessage());
+                    }
+                }
+            } catch (\Throwable $e) {
+                log_message('error', 'Failed to persist ML training status: ' . $e->getMessage());
+            }
+
+            // If AJAX request, return JSON payload so the UI can update in-place
+            if ($this->request->isAJAX()) {
+                $resp = [
+                    'success' => true,
+                    'message' => $message,
+                    'accuracy' => $accuracy,
+                    'files' => $files,
+                    'trained_at' => $trainedAt,
+                    'raw_output' => substr($output, 0, 8000)
+                ];
+
+                return $this->response->setJSON($resp);
+            }
+
+            // Non-AJAX: redirect back with flash message
+            if (!is_null($accuracy)) {
+                $flash = "Model trained successfully: accuracy=" . round($accuracy * 100, 2) . "%";
+            } else {
+                $flash = $message;
+            }
+
+            return redirect()->to('/dashboard')->with('success', $flash);
+        } catch (\Throwable $e) {
+            log_message('error', 'trainModel failed: ' . $e->getMessage());
+            if ($this->request->isAJAX()) {
+                return $this->response->setJSON(['success' => false, 'message' => 'Failed to run training: ' . $e->getMessage()]);
+            }
+            return redirect()->back()->with('error', 'Failed to run training: ' . $e->getMessage());
+        }
     }
     
     public function testGenerate()
     {
         // Test endpoint to debug
+        helper('school_year');
         $aiScheduler = new AIScheduler();
-        $result = $aiScheduler->generateSchedule('First Semester', '2024-2025');
+        $result = $aiScheduler->generateSchedule('First Semester', default_school_year());
         
         echo "<h1>Test Generate Result</h1>";
         echo "<pre>";
@@ -192,7 +339,7 @@ class Dashboard extends BaseController
     public function viewDrafts()
     {
         $semester = $this->request->getGet('semester') ?? 'First Semester';
-        $schoolYear = $this->request->getGet('school_year') ?? '2024-2025';
+        $schoolYear = $this->request->getGet('school_year') ?? default_school_year();
         
         $drafts = $this->draftScheduleModel->getDraftSchedulesWithDetails($semester, $schoolYear);
         

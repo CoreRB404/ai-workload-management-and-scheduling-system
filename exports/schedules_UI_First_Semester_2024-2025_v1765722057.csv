@@ -1,0 +1,43 @@
+id,teacher_id,teacher_name,subject_id,subject_name,section_id,section_name,room_id,room_name,day_of_week,start_time,end_time,semester,school_year,status,ai_generated,confidence_score,created_at
+375,1,John Smith,7,MATH201 - Discrete Mathematics,3,A • BS Computer Science,1,R101 Main Building,Monday,15:00:00,16:00:00,First Semester,2024-2025,active,1,57.00,2025-12-14 22:07:58
+380,1,John Smith,5,CS401 - Machine Learning,5,A • BS Computer Science,12,R204 Engineering Building,Wednesday,16:00:00,17:00:00,First Semester,2024-2025,active,1,68.00,2025-12-14 22:07:58
+345,1,John Smith,6,MATH101 - Calculus I,2,B • BS Computer Science,11,R203 Engineering Building,Thursday,8:00:00,9:00:00,First Semester,2024-2025,active,1,69.00,2025-12-14 22:07:58
+354,1,John Smith,6,MATH101 - Calculus I,1,A • BS Computer Science,7,R202 Engineering Building,Friday,15:00:00,16:00:00,First Semester,2024-2025,active,1,77.00,2025-12-14 22:07:58
+364,1,John Smith,6,MATH101 - Calculus I,6,A • BS Information Technology,8,R104 Main Building,Friday,17:00:00,18:00:00,First Semester,2024-2025,active,1,66.00,2025-12-14 22:07:58
+344,2,Mary Johnson,6,MATH101 - Calculus I,2,B • BS Computer Science,9,R105 Main Building,Monday,10:00:00,11:00:00,First Semester,2024-2025,active,1,88.00,2025-12-14 22:07:58
+341,2,Mary Johnson,1,CS101 - Introduction to Programming,2,B • BS Computer Science,2,R102 Main Building,Monday,13:00:00,14:00:00,First Semester,2024-2025,active,1,86.83,2025-12-14 22:07:58
+350,2,Mary Johnson,1,CS101 - Introduction to Programming,1,A • BS Computer Science,1,R101 Main Building,Tuesday,13:00:00,14:00:00,First Semester,2024-2025,active,1,86.43,2025-12-14 22:07:58
+349,2,Mary Johnson,8,IT101 - Web Development,2,B • BS Computer Science,7,R202 Engineering Building,Wednesday,13:00:00,14:00:00,First Semester,2024-2025,active,1,90.00,2025-12-14 22:07:58
+359,2,Mary Johnson,1,CS101 - Introduction to Programming,6,A • BS Information Technology,8,R104 Main Building,Thursday,12:00:00,13:00:00,First Semester,2024-2025,active,1,89.00,2025-12-14 22:07:58
+351,2,Mary Johnson,1,CS101 - Introduction to Programming,1,A • BS Computer Science,1,R101 Main Building,Thursday,13:00:00,14:00:00,First Semester,2024-2025,active,1,90.00,2025-12-14 22:07:58
+348,3,Robert Williams,8,IT101 - Web Development,2,B • BS Computer Science,3,R103 Main Building,Monday,15:00:00,16:00:00,First Semester,2024-2025,active,1,78.00,2025-12-14 22:07:58
+356,3,Robert Williams,8,IT101 - Web Development,1,A • BS Computer Science,11,R203 Engineering Building,Monday,16:00:00,17:00:00,First Semester,2024-2025,active,1,73.00,2025-12-14 22:07:58
+360,3,Robert Williams,1,CS101 - Introduction to Programming,6,A • BS Information Technology,3,R103 Main Building,Wednesday,10:00:00,11:00:00,First Semester,2024-2025,active,1,76.00,2025-12-14 22:07:58
+361,3,Robert Williams,1,CS101 - Introduction to Programming,6,A • BS Information Technology,11,R203 Engineering Building,Wednesday,11:00:00,12:00:00,First Semester,2024-2025,active,1,70.00,2025-12-14 22:07:58
+367,3,Robert Williams,8,IT101 - Web Development,6,A • BS Information Technology,11,R203 Engineering Building,Thursday,15:00:00,16:00:00,First Semester,2024-2025,active,1,85.00,2025-12-14 22:07:58
+362,3,Robert Williams,6,MATH101 - Calculus I,6,A • BS Information Technology,3,R103 Main Building,Friday,9:00:00,10:00:00,First Semester,2024-2025,active,1,73.00,2025-12-14 22:07:58
+373,4,Jennifer Brown,3,CS201 - Database Systems,3,A • BS Computer Science,10,LAB3 CS Building,Monday,12:00:00,13:00:00,First Semester,2024-2025,active,1,79.00,2025-12-14 22:07:58
+372,4,Jennifer Brown,3,CS201 - Database Systems,3,A • BS Computer Science,4,LAB1 CS Building,Monday,13:00:00,14:00:00,First Semester,2024-2025,active,1,85.00,2025-12-14 22:07:58
+368,4,Jennifer Brown,2,CS102 - Data Structures,3,A • BS Computer Science,10,LAB3 CS Building,Monday,14:00:00,15:00:00,First Semester,2024-2025,active,1,91.00,2025-12-14 22:07:58
+370,4,Jennifer Brown,2,CS102 - Data Structures,3,A • BS Computer Science,5,LAB2 CS Building,Tuesday,14:00:00,15:00:00,First Semester,2024-2025,active,1,84.00,2025-12-14 22:07:58
+369,4,Jennifer Brown,2,CS102 - Data Structures,3,A • BS Computer Science,5,LAB2 CS Building,Tuesday,15:00:00,16:00:00,First Semester,2024-2025,active,1,82.00,2025-12-14 22:07:58
+365,5,Michael Davis,8,IT101 - Web Development,6,A • BS Information Technology,1,R101 Main Building,Monday,9:00:00,10:00:00,First Semester,2024-2025,active,1,71.00,2025-12-14 22:07:58
+377,5,Michael Davis,4,CS301 - Software Engineering,4,A • BS Computer Science,10,LAB3 CS Building,Wednesday,16:00:00,17:00:00,First Semester,2024-2025,active,1,79.00,2025-12-14 22:07:58
+376,5,Michael Davis,7,MATH201 - Discrete Mathematics,3,A • BS Computer Science,3,R103 Main Building,Thursday,14:00:00,15:00:00,First Semester,2024-2025,active,1,48.00,2025-12-14 22:07:58
+378,5,Michael Davis,4,CS301 - Software Engineering,4,A • BS Computer Science,4,LAB1 CS Building,Friday,16:00:00,17:00:00,First Semester,2024-2025,active,1,76.00,2025-12-14 22:07:58
+379,6,Sarah Anderson,4,CS301 - Software Engineering,4,A • BS Computer Science,9,R105 Main Building,Wednesday,9:00:00,10:00:00,First Semester,2024-2025,active,1,72.00,2025-12-14 22:07:58
+347,6,Sarah Anderson,8,IT101 - Web Development,2,B • BS Computer Science,8,R104 Main Building,Wednesday,10:00:00,11:00:00,First Semester,2024-2025,active,1,83.00,2025-12-14 22:07:58
+343,6,Sarah Anderson,1,CS101 - Introduction to Programming,2,B • BS Computer Science,9,R105 Main Building,Wednesday,12:00:00,13:00:00,First Semester,2024-2025,active,1,78.60,2025-12-14 22:07:58
+353,6,Sarah Anderson,6,MATH101 - Calculus I,1,A • BS Computer Science,9,R105 Main Building,Thursday,10:00:00,11:00:00,First Semester,2024-2025,active,1,73.00,2025-12-14 22:07:58
+382,7,David Martinez,5,CS401 - Machine Learning,5,A • BS Computer Science,6,R201 Engineering Building,Monday,10:00:00,11:00:00,First Semester,2024-2025,active,1,62.00,2025-12-14 22:07:58
+381,7,David Martinez,5,CS401 - Machine Learning,5,A • BS Computer Science,10,LAB3 CS Building,Wednesday,8:00:00,9:00:00,First Semester,2024-2025,active,1,53.00,2025-12-14 22:07:58
+363,7,David Martinez,6,MATH101 - Calculus I,6,A • BS Information Technology,4,LAB1 CS Building,Thursday,14:00:00,15:00:00,First Semester,2024-2025,active,1,63.00,2025-12-14 22:07:58
+357,7,David Martinez,8,IT101 - Web Development,1,A • BS Computer Science,2,R102 Main Building,Friday,16:00:00,17:00:00,First Semester,2024-2025,active,1,81.00,2025-12-14 22:07:58
+346,8,Emily Taylor,6,MATH101 - Calculus I,2,B • BS Computer Science,7,R202 Engineering Building,Wednesday,11:00:00,12:00:00,First Semester,2024-2025,active,1,86.00,2025-12-14 22:07:58
+374,8,Emily Taylor,7,MATH201 - Discrete Mathematics,3,A • BS Computer Science,8,R104 Main Building,Wednesday,14:00:00,15:00:00,First Semester,2024-2025,active,1,64.00,2025-12-14 22:07:58
+355,8,Emily Taylor,6,MATH101 - Calculus I,1,A • BS Computer Science,2,R102 Main Building,Friday,9:00:00,10:00:00,First Semester,2024-2025,active,1,82.50,2025-12-14 22:07:58
+342,8,Emily Taylor,1,CS101 - Introduction to Programming,2,B • BS Computer Science,1,R101 Main Building,Friday,13:00:00,14:00:00,First Semester,2024-2025,active,1,75.00,2025-12-14 22:07:58
+366,10,12312 ewrwerwe,8,IT101 - Web Development,6,A • BS Information Technology,7,R202 Engineering Building,Monday,17:00:00,18:00:00,First Semester,2024-2025,active,1,76.00,2025-12-14 22:07:58
+371,10,12312 ewrwerwe,3,CS201 - Database Systems,3,A • BS Computer Science,4,LAB1 CS Building,Wednesday,16:00:00,17:00:00,First Semester,2024-2025,active,1,77.00,2025-12-14 22:07:58
+358,10,12312 ewrwerwe,8,IT101 - Web Development,1,A • BS Computer Science,3,R103 Main Building,Friday,13:00:00,14:00:00,First Semester,2024-2025,active,1,54.00,2025-12-14 22:07:58
+352,10,12312 ewrwerwe,1,CS101 - Introduction to Programming,1,A • BS Computer Science,8,R104 Main Building,Friday,14:00:00,15:00:00,First Semester,2024-2025,active,1,73.00,2025-12-14 22:07:58

@@ -100,6 +100,13 @@
                 <i class="fas fa-trash-alt"></i> Delete All Active Schedules
             </button>
         </form>
+        <form id="archiveAllForm" method="post" action="<?= base_url('schedules/archiveAll') ?>" class="d-inline ms-2" onsubmit="return confirm('Archive ALL active schedules for <?= esc($semester) ?> <?= esc($school_year) ?> to historical CSV? This will remove them from the active list.')">
+            <input type="hidden" name="semester" value="<?= esc($semester) ?>">
+            <input type="hidden" name="school_year" value="<?= esc($school_year) ?>">
+            <button type="submit" class="btn btn-secondary">
+                <i class="fas fa-archive"></i> Archive All Active Schedules
+            </button>
+        </form>
     </div>
 </div>
 <?php endif; ?>
@@ -174,6 +181,15 @@
                                     </a>
                                 <?php endif; ?>
 
+                                <?php if (in_array($userRole, ['admin', 'program_chair']) && $schedule['status'] == 'active'): ?>
+                                    <form method="post" action="<?= base_url('schedules/archive/' . $schedule['id']) ?>" class="d-inline ms-1 archive-row-form" onsubmit="return confirm('Archive this schedule to historical CSV and remove it from active schedules?')">
+                                        <?= function_exists('csrf_field') ? csrf_field() : '' ?>
+                                        <button type="submit" class="btn btn-sm btn-outline-secondary archive-row-btn" data-id="<?= $schedule['id'] ?>">
+                                            <i class="fas fa-archive"></i>
+                                        </button>
+                                    </form>
+                                <?php endif; ?>
+
                                 <?php if ($userRole === 'program_chair' && $schedule['status'] == 'active'): ?>
                                     <form method="post" action="<?= base_url('schedules/approve/' . $schedule['id']) ?>" class="d-inline ms-1">
                                         <button type="submit" class="btn btn-sm btn-success" onclick="return confirm('Approve this schedule and notify admin?')">
@@ -210,3 +226,58 @@
 </div>
 
 <?= $this->endSection() ?>
+<script>
+document.addEventListener('DOMContentLoaded', function(){
+    // Archive All form: use fetch to POST so we rely on browser cookies/session
+    var archiveForm = document.getElementById('archiveAllForm');
+    if (archiveForm) {
+        archiveForm.addEventListener('submit', function(e){
+            if (!confirm('Archive ALL active schedules for <?= esc($semester) ?> <?= esc($school_year) ?> to historical CSV? This will remove them from the active list.')) return false;
+            var url = archiveForm.action;
+            var formData = new FormData(archiveForm);
+            fetch(url, { method: 'POST', body: formData, credentials: 'same-origin' })
+            .then(function(resp){ return resp.text(); })
+            .then(function(txt){
+                // If server responded with a redirect, follow it; otherwise reload and show success message
+                try {
+                    // Try parse JSON from response
+                    var j = JSON.parse(txt);
+                    if (j && j.success) {
+                        window.location.href = '<?= base_url('schedules?semester=' . urlencode($semester) . '&school_year=' . urlencode($school_year) . '&status=active') ?>';
+                    } else if (j && j.error) {
+                        alert('Archive failed: ' + j.error);
+                    } else {
+                        window.location.reload();
+                    }
+                } catch(e) {
+                    // Not JSON — just reload
+                    window.location.reload();
+                }
+            })
+            .catch(function(err){
+                console.error(err);
+                alert('Archive request failed. Check logs.');
+            });
+            return false;
+        });
+    }
+
+    // Per-row archive buttons: submit via fetch as well
+    document.querySelectorAll('.archive-row-form').forEach(function(f){
+        var btn = f.querySelector('.archive-row-btn');
+        if (!btn) return;
+        f.addEventListener('submit', function(e){
+            e.preventDefault();
+            if (!confirm('Archive this schedule to historical CSV and remove it from active schedules?')) return false;
+            var url = f.action;
+            var fd = new FormData(f);
+            fetch(url, { method: 'POST', body: fd, credentials: 'same-origin' })
+            .then(function(resp){ return resp.text(); })
+            .then(function(txt){
+                try { var j = JSON.parse(txt); if (j && j.success) { window.location.reload(); } else { alert('Archive failed'); } }
+                catch(e){ window.location.reload(); }
+            }).catch(function(){ alert('Archive failed'); });
+        });
+    });
+});
+</script>

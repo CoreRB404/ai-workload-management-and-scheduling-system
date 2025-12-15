@@ -14,6 +14,8 @@ $routes->get('/dashboard/test-generate', 'Dashboard::testGenerate');
 $routes->get('/dashboard/drafts', 'Dashboard::viewDrafts');
 $routes->post('/dashboard/activate-drafts', 'Dashboard::activateDrafts');
 $routes->post('/dashboard/delete-drafts', 'Dashboard::deleteDrafts');
+// Train ML model from web UI
+$routes->post('/dashboard/train', 'Dashboard::trainModel');
 
 // Teachers
 $routes->get('/teachers', 'Teachers::index');
@@ -61,6 +63,8 @@ $routes->get('/schedules/delete/(:num)', 'Schedules::delete/$1');
 $routes->post('/schedules/activate', 'Schedules::activate');
 $routes->post('/schedules/optimize', 'Schedules::optimize');
 $routes->get('/schedules/calendar', 'Schedules::calendar');
+// Archive active schedules (append to historical CSV and delete)
+$routes->post('/schedules/archiveAll', 'Schedules::archiveAll');
 // Admin: delete all active schedules for a semester/school year
 $routes->post('/schedules/deleteAllActive', 'Schedules::deleteAllActive');
 // Approvals (Program Chair actions)

@@ -47,6 +47,50 @@
                         <button type="submit" class="btn btn-primary btn-lg" id="generateBtn">
                             <i class="fas fa-robot"></i> Generate AI Schedule
                         </button>
+                        <button type="button" class="btn btn-outline-success btn-lg mt-2" id="trainBtn">
+                            <i class="fas fa-fire"></i> Train ML Model
+                        </button>
+                        <div id="trainResult" class="mt-2" aria-live="polite">
+                            <?php if (!empty($ml_status)): ?>
+                                <?php
+                                    // Determine timezone for display: use app timezone if set, otherwise fallback to Asia/Manila
+                                    $appTZ = config('App')->appTimezone ?? 'UTC';
+                                    $displayTZ = ($appTZ && $appTZ !== 'UTC') ? $appTZ : 'Asia/Manila';
+                                    $trainedAt = $ml_status['trained_at'] ?? null;
+                                    $trainedDisplay = '';
+                                    if ($trainedAt) {
+                                        try {
+                                            $dt = new DateTime($trainedAt);
+                                            $dt->setTimezone(new DateTimeZone($displayTZ));
+                                            $trainedDisplay = $dt->format('Y-m-d H:i:s P');
+                                        } catch (Exception $e) {
+                                            $trainedDisplay = $trainedAt;
+                                        }
+                                    }
+                                ?>
+                                <div class="alert alert-success"><?= esc($ml_status['message'] ?? 'Model trained') ?></div>
+                                <?php if (!empty($ml_status['accuracy'])): ?>
+                                    <p><strong>In-sample Accuracy:</strong> <?= round((float)$ml_status['accuracy'] * 100, 2) ?>%</p>
+                                <?php endif ?>
+                                <?php if (!empty($ml_status['cv_mean'])): ?>
+                                    <p><strong>Cross-Validation (CV) Accuracy:</strong> <?= round((float)$ml_status['cv_mean'] * 100, 2) ?>%</p>
+                                <?php endif ?>
+                                <?php if (!empty($ml_status['test_accuracy'])): ?>
+                                    <p><strong>Test (time-split) Accuracy:</strong> <?= round((float)$ml_status['test_accuracy'] * 100, 2) ?>%</p>
+                                <?php endif ?>
+                                <?php if ($trainedDisplay): ?>
+                                    <p><strong>Trained at:</strong> <?= esc($trainedDisplay) ?></p>
+                                <?php endif ?>
+                                <?php if (!empty($ml_status['files']) && is_array($ml_status['files'])): ?>
+                                    <p><strong>Files:</strong></p>
+                                    <ul>
+                                        <?php foreach ($ml_status['files'] as $f): ?>
+                                            <li><?= esc($f) ?></li>
+                                        <?php endforeach ?>
+                                    </ul>
+                                <?php endif ?>
+                            <?php endif ?>
+                        </div>
                         <a href="<?= base_url('dashboard') ?>" class="btn btn-outline-secondary">
                             <i class="fas fa-arrow-left"></i> Back to Dashboard
                         </a>
@@ -54,11 +98,69 @@
                 </form>
                 
                 <script>
-                document.querySelector('form').addEventListener('submit', function(e) {
-                    console.log('Form submitting to:', this.action);
-                    console.log('Semester:', document.getElementById('semester').value);
-                    console.log('School Year:', document.getElementById('school_year').value);
-                });
+                (function(){
+                    // Console logging for generate form
+                    document.querySelector('form').addEventListener('submit', function(e) {
+                        console.log('Form submitting to:', this.action);
+                        console.log('Semester:', document.getElementById('semester').value);
+                        console.log('School Year:', document.getElementById('school_year').value);
+                    });
+
+                    // Train button AJAX handler
+                    var trainBtn = document.getElementById('trainBtn');
+                    var trainResult = document.getElementById('trainResult');
+                    trainBtn.addEventListener('click', function () {
+                        if (!confirm('Train the ML model now? This will run the training script on the server.')) return;
+                        trainBtn.disabled = true;
+                        var originalText = trainBtn.innerHTML;
+                        trainBtn.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> Training...';
+
+                        // Build form data including CSRF token
+                        var data = new FormData();
+                        // If CSRF helpers exist, include token pair
+                        try {
+                            var csrfName = '<?= csrf_token() ?>';
+                            var csrfHash = '<?= csrf_hash() ?>';
+                            data.append(csrfName, csrfHash);
+                        } catch (e) {
+                            // ignore if helpers not available
+                        }
+
+                        fetch('<?= base_url('dashboard/train') ?>', {
+                            method: 'POST',
+                            credentials: 'same-origin',
+                            headers: {
+                                'X-Requested-With': 'XMLHttpRequest',
+                                'Accept': 'application/json'
+                            },
+                            body: data
+                        }).then(function(resp){
+                            return resp.json();
+                        }).then(function(json){
+                            trainBtn.disabled = false;
+                            trainBtn.innerHTML = originalText;
+                            if (json.success) {
+                                var html = '<div class="alert alert-success">' + (json.message || 'Training completed') + '</div>';
+                                if (json.accuracy !== null && typeof json.accuracy !== 'undefined') {
+                                    html += '<p><strong>Accuracy:</strong> ' + (Math.round(json.accuracy * 10000)/100) + '%</p>';
+                                }
+                                if (json.trained_at) {
+                                    html += '<p><strong>Trained at:</strong> ' + json.trained_at + '</p>';
+                                }
+                                if (json.files && json.files.length) {
+                                    html += '<p><strong>Files:</strong><ul>' + json.files.map(function(f){ return '<li>' + f + '</li>'; }).join('') + '</ul></p>';
+                                }
+                                trainResult.innerHTML = html;
+                            } else {
+                                trainResult.innerHTML = '<div class="alert alert-danger">' + (json.message || 'Training failed') + '</div>';
+                            }
+                        }).catch(function(err){
+                            trainBtn.disabled = false;
+                            trainBtn.innerHTML = originalText;
+                            trainResult.innerHTML = '<div class="alert alert-danger">Request failed: ' + (err.message || err) + '</div>';
+                        });
+                    });
+                })();
                 </script>
             </div>
         </div>

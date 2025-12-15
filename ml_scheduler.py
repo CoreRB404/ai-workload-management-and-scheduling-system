@@ -5,6 +5,8 @@ from sklearn.preprocessing import LabelEncoder
 import pickle
 import json
 import sys
+import os
+import glob
 import mysql.connector
 from datetime import datetime
 import random  # For room variety
@@ -27,37 +29,99 @@ class ScheduleMLModel:
         )
     
     def fetch_historical_data(self):
-        """Fetch historical scheduling data"""
+        """Fetch historical scheduling data.
+
+        Primary source: CSV file at `data/historical_schedules.csv` (project root).
+        If the CSV exists, load it with pandas and coerce missing columns.
+        If CSV not found, optionally fall back to the historical_schedules DB table
+        (kept only as a fallback for compatibility but CSV is preferred).
+        """
+
+        # CSV primary location: any CSV files under project 'data/' folder.
+        data_dir = os.path.join(os.getcwd(), 'data')
+        csv_files = []
+        if os.path.isdir(data_dir):
+            # Prefer files named historical*.csv, then any .csv
+            hist_pattern = os.path.join(data_dir, 'historical*.csv')
+            any_pattern = os.path.join(data_dir, '*.csv')
+            hist_files = glob.glob(hist_pattern)
+            any_files = glob.glob(any_pattern)
+            # Combine, preferring historical* files first, preserve order and uniqueness
+            seen = set()
+            for p in (hist_files + any_files):
+                if p not in seen:
+                    seen.add(p)
+                    csv_files.append(p)
+
+        if csv_files:
+            dfs = []
+            files_used = []
+            for p in csv_files:
+                try:
+                    dfi = pd.read_csv(p)
+                    dfs.append(dfi)
+                    files_used.append(p)
+                except Exception as e:
+                    # non-fatal: log and continue to next file
+                    try:
+                        print(json.dumps({"warning": "Failed to read CSV file", "path": p, "error": str(e)}))
+                    except Exception:
+                        pass
+
+            if dfs:
+                df = pd.concat(dfs, ignore_index=True)
+
+                # Normalize expected columns - ensure all columns used later exist
+                expected_cols = ['teacher_id', 'subject_id', 'room_id', 'day_of_week',
+                                 'start_time', 'end_time', 'performance_rating',
+                                 'conflicts_count', 'department', 'level',
+                                 'hours_per_week', 'capacity', 'room_type']
+                for c in expected_cols:
+                    if c not in df.columns:
+                        df[c] = None
+
+                # Announce which files were loaded and row count
+                try:
+                    print(json.dumps({"info": "Loaded CSV files for training", "files": files_used, "rows": int(len(df))}))
+                except Exception:
+                    pass
+
+                return df
+
+        # CSV not found or failed to load: fallback to DB (legacy behavior)
         conn = self.connect_db()
         cursor = conn.cursor(dictionary=True)
-        
-        query = """
-            SELECT 
-                hs.teacher_id,
-                hs.subject_id,
-                hs.room_id,
-                hs.day_of_week,
-                hs.start_time,
-                hs.end_time,
-                hs.performance_rating,
-                hs.conflicts_count,
-                t.department,
-                s.level,
-                s.hours_per_week,
-                r.capacity,
-                r.room_type
-            FROM historical_schedules hs
-            JOIN teachers t ON hs.teacher_id = t.id
-            JOIN subjects s ON hs.subject_id = s.id
-            JOIN rooms r ON hs.room_id = r.id
-            WHERE hs.performance_rating >= 3
-        """
-        
-        cursor.execute(query)
-        data = cursor.fetchall()
+
+        # Legacy DB query (no performance filter) used only as fallback
+        try:
+            query = """
+                SELECT 
+                    hs.teacher_id,
+                    hs.subject_id,
+                    hs.room_id,
+                    hs.day_of_week,
+                    hs.start_time,
+                    hs.end_time,
+                    hs.performance_rating,
+                    hs.conflicts_count,
+                    t.department,
+                    s.level,
+                    s.hours_per_week,
+                    r.capacity,
+                    r.room_type
+                FROM historical_schedules hs
+                LEFT JOIN teachers t ON hs.teacher_id = t.id
+                LEFT JOIN subjects s ON hs.subject_id = s.id
+                LEFT JOIN rooms r ON hs.room_id = r.id
+            """
+            cursor.execute(query)
+            data = cursor.fetchall()
+        except Exception:
+            data = []
+
         cursor.close()
         conn.close()
-        
+
         return pd.DataFrame(data)
     
     def prepare_training_data(self, df):
@@ -170,6 +234,27 @@ class ScheduleMLModel:
         cursor.execute("SELECT * FROM sections WHERE semester = %s AND school_year = %s", 
                       (semester, school_year))
         sections = cursor.fetchall()
+
+        # Fallback behavior: if no sections found for the exact school_year, try looser queries
+        # 1) Try sections for the semester regardless of school_year
+        # 2) Try all sections (any semester/year)
+        if not sections:
+            try:
+                cursor.execute("SELECT * FROM sections WHERE semester = %s", (semester,))
+                sections = cursor.fetchall()
+                if sections:
+                    print(json.dumps({"warning": f"No sections found for {semester} {school_year}; falling back to sections for {semester} across years."}))
+            except Exception:
+                sections = []
+
+        if not sections:
+            try:
+                cursor.execute("SELECT * FROM sections")
+                sections = cursor.fetchall()
+                if sections:
+                    print(json.dumps({"warning": f"No sections found for {semester} {school_year}; falling back to all sections in DB."}))
+            except Exception:
+                sections = []
         
         # IMPORTANT: Shuffle sections to avoid bias towards sections with more subjects
         # This ensures sections with fewer subjects get fair access to time slots
@@ -197,6 +282,14 @@ class ScheduleMLModel:
         cursor.execute("SELECT id FROM teachers WHERE status = 'active'")
         for teacher in cursor.fetchall():
             teacher_workload[teacher['id']] = 0
+
+        # Fairness configuration: allow some variation so ML predictions remain
+        # dominant but still avoid extreme concentration on a few teachers.
+        FAIRNESS_MAX_DIFF = 2  # allow a small difference (1-2) so ML dominance is strong but not strict
+        FAIRNESS_MAX_SWAPS = 50  # safety cap on rebalancing attempts
+        # Bias threshold: only consider a predicted teacher 'overly dominant'
+        # if they account for >80% historically for the subject.
+        BIAS_THRESHOLD = 0.8
         
         # For each section, get its assigned subjects from section_subjects table
         for section in sections:
@@ -292,13 +385,12 @@ class ScheduleMLModel:
                                         bias_count = subject_teacher_counts[subj_id].get(ml_predicted_teacher, 0)
                                         bias_ratio = bias_count / float(total)
 
-                                # If the predicted teacher is overly dominant for the subject,
-                                # deprioritize and try other teachers first. Threshold tuned to 0.45
-                                if ml_predicted_teacher and bias_ratio > 0.45:
-                                    # Put predicted teacher at the end so others are tried first
+                                # If the predicted teacher is extremely dominant for the subject,
+                                # deprioritize them (only when bias_ratio > BIAS_THRESHOLD).
+                                # This keeps the ML prediction first-most-of-the-time.
+                                if ml_predicted_teacher and bias_ratio > BIAS_THRESHOLD:
                                     teachers_to_try = remaining_teachers + [ml_predicted_teacher]
                                 else:
-                                    # Use predicted teacher first, then remaining by workload
                                     if ml_predicted_teacher:
                                         teachers_to_try = [ml_predicted_teacher] + remaining_teachers
                                     else:
@@ -328,19 +420,24 @@ class ScheduleMLModel:
                                             else:
                                                 confidence = 30.0  # Low confidence for fallback teachers
                                             
-                                            # STRONG workload balancing bonus - heavily favor underutilized teachers
-                                            # This ensures ALL teachers get fair distribution
-                                            # Teachers with 0 hours: +50 bonus
-                                            # Teachers with 1 hour: +46 bonus
-                                            # Teachers with 5 hours: +30 bonus
-                                            # Teachers with 10 hours: +10 bonus
-                                            workload_bonus = max(0, 50 - (teacher_workload[teacher_id] * 4))
-                                            
-                                            # Apply room variety penalty
-                                            room_penalty = room_usage_count[room['id']] * 2
-                                            
-                                            # Calculate final adjusted confidence
-                                            adjusted_confidence = confidence + workload_bonus - room_penalty
+                                            # Mild workload balancing bonus so ML prediction remains dominant.
+                                            # Reduce bonus scale compared to previous aggressive setting.
+                                            # Teachers with 0 hours: +10 bonus
+                                            # Teachers with 1 hour: +9 bonus
+                                            # Teachers with 5 hours: +5 bonus
+                                            workload_bonus = max(0, 10 - int(teacher_workload[teacher_id] * 1.5))
+
+                                            # Apply small room variety penalty
+                                            room_penalty = room_usage_count[room['id']] * 1
+
+                                            # Increase weight of ML confidence for predicted teacher
+                                            if 'error' not in prediction and teacher_id == ml_predicted_teacher:
+                                                ml_weighted = confidence * 1.2
+                                            else:
+                                                ml_weighted = confidence
+
+                                            # Calculate final adjusted confidence (model-driven with mild fairness)
+                                            adjusted_confidence = ml_weighted + workload_bonus - room_penalty
                                             
                                             if adjusted_confidence > best_confidence:
                                                 best_confidence = adjusted_confidence
@@ -375,9 +472,68 @@ class ScheduleMLModel:
                         schedules.append(best_schedule)
                         sessions_created += 1
         
+        # Post-generation rebalancer: try to move low-confidence assignments
+        # from overloaded teachers to underloaded teachers where the slot is
+        # available for the candidate teacher (checks DB via is_slot_available).
+        def rebalance(schedules, cursor, semester, school_year, max_diff=FAIRNESS_MAX_DIFF, max_swaps=FAIRNESS_MAX_SWAPS):
+            # Build counts from schedules
+            counts = {}
+            cursor.execute("SELECT id FROM teachers WHERE status = 'active'")
+            for r in cursor.fetchall():
+                counts[r['id']] = 0
+            for s in schedules:
+                counts[s['teacher_id']] = counts.get(s['teacher_id'], 0) + 1
+
+            swaps = 0
+            while swaps < max_swaps:
+                # compute min and max
+                items = sorted(counts.items(), key=lambda x: x[1])
+                if not items:
+                    break
+                min_t, min_c = items[0]
+                max_t, max_c = items[-1]
+                if (max_c - min_c) <= max_diff:
+                    break
+
+                # candidate schedules from overloaded teacher sorted by increasing confidence
+                candidates = [s for s in schedules if s['teacher_id'] == max_t]
+                candidates.sort(key=lambda x: x.get('confidence_score', 0))
+                moved = False
+                for cand in candidates:
+                    # in-memory conflict check for min_t
+                    conflict = False
+                    for other in schedules:
+                        if other['teacher_id'] == min_t and other['day_of_week'] == cand['day_of_week'] and other['start_time'] == cand['start_time']:
+                            conflict = True
+                            break
+                    if conflict:
+                        continue
+
+                    # Check DB availability for min_t
+                    if self.is_slot_available(cursor, min_t, cand['section_id'], cand['room_id'], cand['day_of_week'], cand['start_time'], semester, school_year):
+                        cand['teacher_id'] = min_t
+                        counts[max_t] -= 1
+                        counts[min_t] += 1
+                        swaps += 1
+                        moved = True
+                        break
+
+                if not moved:
+                    # cannot move any more from this overloaded teacher
+                    break
+
+            return schedules
+
+        # Run rebalance using existing cursor (safe since we only read DB)
+        try:
+            schedules = rebalance(schedules, cursor, semester, school_year)
+        except Exception:
+            # If rebalancer fails for any reason, fall back to original schedules
+            pass
+
         cursor.close()
         conn.close()
-        
+
         return schedules
     
     def is_slot_available(self, cursor, teacher_id, section_id, room_id, day, time, semester, school_year):

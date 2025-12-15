@@ -1,135 +1,135 @@
 [
     {
-        "time": "2025-12-13T14:51:14+00:00",
+        "time": "2025-12-13T17:30:58+00:00",
         "method": "GET",
-        "uri": "http:\/\/localhost\/cccc%20-%20Copy\/public\/index.php\/users\/edit\/1",
+        "uri": "http:\/\/localhost\/cccc%20-%20Copy\/index.php\/users\/edit\/10",
         "headers": {
             "Host": "localhost",
             "Connection": "keep-alive",
-            "Sec-Ch-Ua": "\"Google Chrome\";v=\"143\", \"Chromium\";v=\"143\", \"Not A(Brand\";v=\"24\"",
+            "Sec-Ch-Ua": "\"Microsoft Edge\";v=\"143\", \"Chromium\";v=\"143\", \"Not A(Brand\";v=\"24\"",
             "Sec-Ch-Ua-Mobile": "?0",
             "Sec-Ch-Ua-Platform": "\"Windows\"",
             "Upgrade-Insecure-Requests": "1",
-            "User-Agent": "Mozilla\/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit\/537.36 (KHTML, like Gecko) Chrome\/143.0.0.0 Safari\/537.36",
+            "User-Agent": "Mozilla\/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit\/537.36 (KHTML, like Gecko) Chrome\/143.0.0.0 Safari\/537.36 Edg\/143.0.0.0",
             "Accept": "text\/html,application\/xhtml+xml,application\/xml;q=0.9,image\/avif,image\/webp,image\/apng,*\/*;q=0.8,application\/signed-exchange;v=b3;q=0.7",
             "Sec-Fetch-Site": "same-origin",
             "Sec-Fetch-Mode": "navigate",
             "Sec-Fetch-User": "?1",
             "Sec-Fetch-Dest": "document",
-            "Referer": "http:\/\/localhost\/cccc%20-%20Copy\/public\/index.php\/users",
+            "Referer": "http:\/\/localhost\/cccc%20-%20Copy\/users?role=dean",
             "Accept-Encoding": "gzip, deflate, br, zstd",
             "Accept-Language": "en-US,en;q=0.9",
-            "Cookie": "csrf_cookie_name=724f7df21ea5bc82925478487a285943; ci_session=c370e828049056fa782bdb2781dce8df"
+            "Cookie": "ci_session=e44a1d056977e371f7291a1e6caedce0; csrf_cookie_name=f25f25655f4e1ca35bdf5aea665fe7bd"
         },
         "cookies": {
-            "csrf_cookie_name": "724f7df21ea5bc82925478487a285943",
-            "ci_session": "c370e828049056fa782bdb2781dce8df"
+            "ci_session": "e44a1d056977e371f7291a1e6caedce0",
+            "csrf_cookie_name": "f25f25655f4e1ca35bdf5aea665fe7bd"
         },
         "post": [],
         "rawBody": null
     },
     {
-        "time": "2025-12-13T14:51:18+00:00",
+        "time": "2025-12-13T17:31:05+00:00",
         "method": "POST",
-        "uri": "http:\/\/localhost\/cccc%20-%20Copy\/public\/index.php\/users\/edit\/1",
+        "uri": "http:\/\/localhost\/cccc%20-%20Copy\/index.php\/users\/edit\/10",
         "headers": {
             "Content-Type": "application\/x-www-form-urlencoded",
             "Host": "localhost",
             "Connection": "keep-alive",
             "Cache-Control": "max-age=0",
-            "Sec-Ch-Ua": "\"Google Chrome\";v=\"143\", \"Chromium\";v=\"143\", \"Not A(Brand\";v=\"24\"",
+            "Sec-Ch-Ua": "\"Microsoft Edge\";v=\"143\", \"Chromium\";v=\"143\", \"Not A(Brand\";v=\"24\"",
             "Sec-Ch-Ua-Mobile": "?0",
             "Sec-Ch-Ua-Platform": "\"Windows\"",
             "Origin": "http:\/\/localhost",
             "Upgrade-Insecure-Requests": "1",
-            "User-Agent": "Mozilla\/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit\/537.36 (KHTML, like Gecko) Chrome\/143.0.0.0 Safari\/537.36",
+            "User-Agent": "Mozilla\/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit\/537.36 (KHTML, like Gecko) Chrome\/143.0.0.0 Safari\/537.36 Edg\/143.0.0.0",
             "Accept": "text\/html,application\/xhtml+xml,application\/xml;q=0.9,image\/avif,image\/webp,image\/apng,*\/*;q=0.8,application\/signed-exchange;v=b3;q=0.7",
             "Sec-Fetch-Site": "same-origin",
             "Sec-Fetch-Mode": "navigate",
             "Sec-Fetch-User": "?1",
             "Sec-Fetch-Dest": "document",
-            "Referer": "http:\/\/localhost\/cccc%20-%20Copy\/public\/users\/edit\/1",
+            "Referer": "http:\/\/localhost\/cccc%20-%20Copy\/users\/edit\/10",
             "Accept-Encoding": "gzip, deflate, br, zstd",
             "Accept-Language": "en-US,en;q=0.9",
-            "Cookie": "csrf_cookie_name=724f7df21ea5bc82925478487a285943; ci_session=c370e828049056fa782bdb2781dce8df"
+            "Cookie": "ci_session=e44a1d056977e371f7291a1e6caedce0; csrf_cookie_name=f25f25655f4e1ca35bdf5aea665fe7bd"
         },
         "cookies": {
-            "csrf_cookie_name": "724f7df21ea5bc82925478487a285943",
-            "ci_session": "c370e828049056fa782bdb2781dce8df"
+            "ci_session": "e44a1d056977e371f7291a1e6caedce0",
+            "csrf_cookie_name": "f25f25655f4e1ca35bdf5aea665fe7bd"
         },
         "post": {
-            "csrf_test_name": "724f7df21ea5bc82925478487a285943",
-            "email": "admin@example.com",
+            "csrf_test_name": "f25f25655f4e1ca35bdf5aea665fe7bd",
+            "email": "dean@example.com",
             "password": "123",
-            "role": "admin"
+            "role": "dean"
         },
-        "rawBody": "csrf_test_name=724f7df21ea5bc82925478487a285943&email=admin%40example.com&password=123&role=admin"
+        "rawBody": "csrf_test_name=f25f25655f4e1ca35bdf5aea665fe7bd&email=dean%40example.com&password=123&role=dean"
     },
     {
-        "time": "2025-12-13T14:51:18+00:00",
+        "time": "2025-12-13T17:31:05+00:00",
         "stage": "update",
         "method": "POST",
-        "uri": "http:\/\/localhost\/cccc%20-%20Copy\/public\/index.php\/users\/edit\/1",
+        "uri": "http:\/\/localhost\/cccc%20-%20Copy\/index.php\/users\/edit\/10",
         "headers": {
             "Content-Type": "application\/x-www-form-urlencoded",
             "Host": "localhost",
             "Connection": "keep-alive",
             "Cache-Control": "max-age=0",
-            "Sec-Ch-Ua": "\"Google Chrome\";v=\"143\", \"Chromium\";v=\"143\", \"Not A(Brand\";v=\"24\"",
+            "Sec-Ch-Ua": "\"Microsoft Edge\";v=\"143\", \"Chromium\";v=\"143\", \"Not A(Brand\";v=\"24\"",
             "Sec-Ch-Ua-Mobile": "?0",
             "Sec-Ch-Ua-Platform": "\"Windows\"",
             "Origin": "http:\/\/localhost",
             "Upgrade-Insecure-Requests": "1",
-            "User-Agent": "Mozilla\/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit\/537.36 (KHTML, like Gecko) Chrome\/143.0.0.0 Safari\/537.36",
+            "User-Agent": "Mozilla\/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit\/537.36 (KHTML, like Gecko) Chrome\/143.0.0.0 Safari\/537.36 Edg\/143.0.0.0",
             "Accept": "text\/html,application\/xhtml+xml,application\/xml;q=0.9,image\/avif,image\/webp,image\/apng,*\/*;q=0.8,application\/signed-exchange;v=b3;q=0.7",
             "Sec-Fetch-Site": "same-origin",
             "Sec-Fetch-Mode": "navigate",
             "Sec-Fetch-User": "?1",
             "Sec-Fetch-Dest": "document",
-            "Referer": "http:\/\/localhost\/cccc%20-%20Copy\/public\/users\/edit\/1",
+            "Referer": "http:\/\/localhost\/cccc%20-%20Copy\/users\/edit\/10",
             "Accept-Encoding": "gzip, deflate, br, zstd",
             "Accept-Language": "en-US,en;q=0.9",
-            "Cookie": "csrf_cookie_name=724f7df21ea5bc82925478487a285943; ci_session=c370e828049056fa782bdb2781dce8df"
+            "Cookie": "ci_session=e44a1d056977e371f7291a1e6caedce0; csrf_cookie_name=f25f25655f4e1ca35bdf5aea665fe7bd"
         },
         "cookies": {
-            "csrf_cookie_name": "724f7df21ea5bc82925478487a285943",
-            "ci_session": "c370e828049056fa782bdb2781dce8df"
+            "ci_session": "e44a1d056977e371f7291a1e6caedce0",
+            "csrf_cookie_name": "f25f25655f4e1ca35bdf5aea665fe7bd"
         },
         "post": {
-            "csrf_test_name": "724f7df21ea5bc82925478487a285943",
-            "email": "admin@example.com",
+            "csrf_test_name": "f25f25655f4e1ca35bdf5aea665fe7bd",
+            "email": "dean@example.com",
             "password": "123",
-            "role": "admin"
+            "role": "dean"
         },
-        "rawBody": "csrf_test_name=724f7df21ea5bc82925478487a285943&email=admin%40example.com&password=123&role=admin"
+        "rawBody": "csrf_test_name=f25f25655f4e1ca35bdf5aea665fe7bd&email=dean%40example.com&password=123&role=dean"
     },
     {
-        "time": "2025-12-13T14:51:18+00:00",
+        "time": "2025-12-13T17:31:05+00:00",
         "stage": "post_values",
-        "email": "admin@example.com",
-        "role": "admin",
-        "id": "1"
+        "email": "dean@example.com",
+        "role": "dean",
+        "id": "10"
     },
     {
-        "time": "2025-12-13T14:51:18+00:00",
+        "time": "2025-12-13T17:31:05+00:00",
         "stage": "before_existing_check",
-        "email": "admin@example.com",
-        "id": "1"
+        "email": "dean@example.com",
+        "id": "10"
     },
     {
-        "time": "2025-12-13T14:51:18+00:00",
+        "time": "2025-12-13T17:31:05+00:00",
         "stage": "before_update_call",
-        "id": "1",
+        "id": "10",
         "update": {
-            "email": "admin@example.com",
-            "role": "admin",
-            "password_hash": "$2y$10$jk.X6ivO0bTYC\/vfzR.M4.ynUavHEqdrNTcLBg5XOalqy7M4.a6va"
+            "email": "dean@example.com",
+            "role": "dean",
+            "password_hash": "$2y$10$nKaJG\/2E\/bjRgkv6WZPYo.gTecXXBrH7Sd0pGO08\/hkUvjAADqi.W"
         }
     },
     {
-        "time": "2025-12-13T14:51:18+00:00",
+        "time": "2025-12-13T17:31:05+00:00",
         "stage": "after_update_call",
-        "id": "1",
+        "id": "10",
         "db_ok": true,
         "db_error": {
             "code": 0,
@@ -137,13 +137,13 @@
         }
     },
     {
-        "time": "2025-12-13T14:51:18+00:00",
+        "time": "2025-12-13T17:31:05+00:00",
         "stage": "update_result",
-        "id": "1",
+        "id": "10",
         "update": {
-            "email": "admin@example.com",
-            "role": "admin",
-            "password_hash": "$2y$10$jk.X6ivO0bTYC\/vfzR.M4.ynUavHEqdrNTcLBg5XOalqy7M4.a6va"
+            "email": "dean@example.com",
+            "role": "dean",
+            "password_hash": "$2y$10$nKaJG\/2E\/bjRgkv6WZPYo.gTecXXBrH7Sd0pGO08\/hkUvjAADqi.W"
         },
         "db_ok": true,
         "db_error": {
@@ -152,28 +152,28 @@
         }
     },
     {
-        "time": "2025-12-13T14:51:18+00:00",
+        "time": "2025-12-13T17:31:05+00:00",
         "stage": "update_result",
-        "id": "1",
+        "id": "10",
         "update_data": {
-            "email": "admin@example.com",
-            "role": "admin",
-            "password_hash": "$2y$10$jk.X6ivO0bTYC\/vfzR.M4.ynUavHEqdrNTcLBg5XOalqy7M4.a6va"
+            "email": "dean@example.com",
+            "role": "dean",
+            "password_hash": "$2y$10$nKaJG\/2E\/bjRgkv6WZPYo.gTecXXBrH7Sd0pGO08\/hkUvjAADqi.W"
         },
         "result": true,
         "model_errors": []
     }
 ][
     {
-        "time": "2025-12-13T14:51:18+00:00",
+        "time": "2025-12-13T17:31:05+00:00",
         "stage": "sync_success",
-        "id": "1",
-        "email": "admin@example.com"
+        "id": "10",
+        "email": "dean@example.com"
     }
 ][
     {
-        "time": "2025-12-13T14:51:18+00:00",
+        "time": "2025-12-13T17:31:05+00:00",
         "stage": "return_success",
-        "id": "1"
+        "id": "10"
     }
 ]

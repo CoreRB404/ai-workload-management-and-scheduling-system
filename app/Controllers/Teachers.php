@@ -11,6 +11,7 @@ class Teachers extends BaseController
     public function __construct()
     {
         $this->teacherModel = new TeacherModel();
+        helper('school_year');
     }
 
     public function index()
@@ -145,7 +146,7 @@ class Teachers extends BaseController
 
         $scheduleModel = new \App\Models\ScheduleModel();
         $semester = $this->request->getGet('semester') ?? 'First Semester';
-        $schoolYear = $this->request->getGet('school_year') ?? '2024-2025';
+        $schoolYear = $this->request->getGet('school_year') ?? default_school_year();
 
         $data = [
             'title' => 'Teacher Schedule',

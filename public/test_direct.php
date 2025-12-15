@@ -26,10 +26,19 @@ require_once APPPATH . 'Models/ScheduleModel.php';
 $scheduler = new \App\Libraries\AIScheduler();
 
 echo "<h2>Calling generateSchedule()...</h2>";
-echo "Semester: First Semester<br>";
-echo "School Year: 2024-2025<br><br>";
+// Compute a sensible default school year dynamically
+$month = (int) date('n');
+$year = (int) date('Y');
+if ($month >= 6) {
+    $defaultSchoolYear = sprintf('%d-%d', $year, $year + 1);
+} else {
+    $defaultSchoolYear = sprintf('%d-%d', $year - 1, $year);
+}
 
-$result = $scheduler->generateSchedule('First Semester', '2024-2025');
+echo "Semester: First Semester<br>";
+echo "School Year: " . htmlspecialchars($defaultSchoolYear) . "<br><br>";
+
+$result = $scheduler->generateSchedule('First Semester', $defaultSchoolYear);
 
 echo "<h3>Result:</h3>";
 echo "<pre>";

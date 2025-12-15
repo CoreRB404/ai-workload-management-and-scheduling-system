@@ -16,12 +16,13 @@ class Schedules extends BaseController
     public function __construct()
     {
         $this->scheduleModel = new ScheduleModel();
+        helper('school_year');
     }
 
     public function index()
     {
         $semester = $this->request->getGet('semester') ?? 'First Semester';
-        $schoolYear = $this->request->getGet('school_year') ?? '2024-2025';
+        $schoolYear = $this->request->getGet('school_year') ?? default_school_year();
         $status = $this->request->getGet('status') ?? 'active';
             // Role-based: teachers see only their schedules; admin/dean/program chair see all
             $user = $this->currentUser;
@@ -255,6 +256,202 @@ class Schedules extends BaseController
     }
 
     /**
+     * Archive a single schedule: append to CSV historical file and delete the schedule row
+     */
+    public function archive($id)
+    {
+        try {
+            $user = $this->currentUser;
+            if (!$user || !in_array($user['role'], ['admin', 'program_chair'])) {
+                return redirect()->to('/schedules')->with('error', 'Unauthorized: insufficient permissions to archive schedules.');
+            }
+
+            $schedule = $this->scheduleModel->getScheduleWithDetails($id);
+            if (!$schedule) {
+                return redirect()->to('/schedules')->with('error', 'Schedule not found');
+            }
+
+        // Build CSV row fields matching data/historical_schedules.csv header
+        $teacherName = trim(($schedule['first_name'] ?? '') . ' ' . ($schedule['last_name'] ?? '')) ?: ($schedule['employee_id'] ?? '');
+        $subjectName = (isset($schedule['subject_code']) ? $schedule['subject_code'] . ' - ' : '') . ($schedule['subject_name'] ?? '');
+        $roomName = $schedule['room_number'] ?? '';
+
+        $row = [
+            $schedule['id'] ?? '',
+            $schedule['teacher_id'] ?? '',
+            $teacherName,
+            $schedule['subject_id'] ?? '',
+            $subjectName,
+            $schedule['section_id'] ?? '',
+            $schedule['section_name'] ?? '',
+            $schedule['room_id'] ?? '',
+            $roomName,
+            $schedule['day_of_week'] ?? '',
+            $schedule['start_time'] ?? '',
+            $schedule['end_time'] ?? '',
+            $schedule['semester'] ?? '',
+            $schedule['school_year'] ?? '',
+            $schedule['status'] ?? '',
+            $schedule['ai_generated'] ?? 0,
+            $schedule['confidence_score'] ?? '',
+            $schedule['created_at'] ?? date('Y-m-d H:i:s')
+        ];
+
+        // Determine project root and CSV path
+        $projectRoot = realpath(__DIR__ . '/../../');
+        $csvDir = $projectRoot . DIRECTORY_SEPARATOR . 'data';
+        if (!is_dir($csvDir)) {
+            @mkdir($csvDir, 0777, true);
+        }
+        $csvPath = $csvDir . DIRECTORY_SEPARATOR . 'historical_schedules.csv';
+
+        // Header used by CSV exporter
+        $header = ['id','teacher_id','teacher_name','subject_id','subject_name','section_id','section_name','room_id','room_name','day_of_week','start_time','end_time','semester','school_year','status','ai_generated','confidence_score','created_at'];
+
+        // Append row safely
+        try {
+            // Always write to a timestamped CSV that includes the school year to avoid lock contention
+            $schoolYearSafe = isset($row[13]) && !empty($row[13]) ? preg_replace('/[^A-Za-z0-9_\-]/', '_', $row[13]) : date('Y');
+            $tsPath = $csvDir . DIRECTORY_SEPARATOR . 'historical_schedules_' . $schoolYearSafe . '_' . date('Ymd_His') . '.csv';
+            $fp = @fopen($tsPath, 'a');
+
+            if (!$fp) {
+                throw new \RuntimeException('Failed to open timestamped CSV for appending: ' . $tsPath);
+            }
+
+            $writeHeader = !file_exists($tsPath) || filesize($tsPath) === 0;
+            if ($writeHeader) {
+                fputcsv($fp, $header);
+            }
+
+            fputcsv($fp, $row);
+            fclose($fp);
+            log_message('info', 'Archive wrote to timestamped CSV: ' . $tsPath);
+            $usedCsvPath = $tsPath;
+        } catch (\Throwable $e) {
+            log_message('error', 'Archive CSV write failed: ' . $e->getMessage());
+            return redirect()->to('/schedules')->with('error', 'Failed to write to historical CSV file.');
+        }
+
+        // Delete the schedule so it disappears from UI
+            try {
+                $this->scheduleModel->delete($id);
+            } catch (\Throwable $e) {
+                log_message('error', 'Archive delete failed: ' . $e->getMessage());
+                return redirect()->to('/schedules')->with('error', 'Failed to delete schedule after archiving.');
+            }
+
+            return redirect()->to('/schedules?semester=' . urlencode($schedule['semester']) . '&school_year=' . urlencode($schedule['school_year']) . '&status=active')->with('success', 'Schedule archived to CSV and removed from active schedules.');
+        } catch (\Throwable $e) {
+            log_message('error', 'Archive error: ' . $e->getMessage());
+            return redirect()->to('/schedules')->with('error', 'An unexpected error occurred while archiving.');
+        }
+    }
+
+    /**
+     * Archive all active schedules for a semester/school year: append to CSV and delete them
+     */
+    public function archiveAll()
+    {
+        try {
+            $user = $this->currentUser;
+            if (!$user || !in_array($user['role'], ['admin', 'program_chair'])) {
+                return redirect()->to('/schedules')->with('error', 'Unauthorized: insufficient permissions to archive schedules.');
+            }
+
+            $semester = $this->request->getPost('semester') ?? $this->request->getGet('semester');
+            $schoolYear = $this->request->getPost('school_year') ?? $this->request->getGet('school_year') ?? default_school_year();
+
+            if (empty($semester) || empty($schoolYear)) {
+                return redirect()->to('/schedules')->with('error', 'Missing semester or school year');
+            }
+
+            $schedules = $this->scheduleModel->getSchedulesBySemester($semester, $schoolYear, 'active');
+            if (empty($schedules)) {
+                return redirect()->to('/schedules?semester=' . urlencode($semester) . '&school_year=' . urlencode($schoolYear))->with('info', 'No active schedules found to archive.');
+            }
+
+            // CSV path
+            $projectRoot = realpath(__DIR__ . '/../../');
+            $csvDir = $projectRoot . DIRECTORY_SEPARATOR . 'data';
+            if (!is_dir($csvDir)) {
+                @mkdir($csvDir, 0777, true);
+            }
+            $csvPath = $csvDir . DIRECTORY_SEPARATOR . 'historical_schedules.csv';
+            $header = ['id','teacher_id','teacher_name','subject_id','subject_name','section_id','section_name','room_id','room_name','day_of_week','start_time','end_time','semester','school_year','status','ai_generated','confidence_score','created_at'];
+
+            try {
+                // Always create a timestamped CSV file that includes the school year
+                $schoolYearSafe = preg_replace('/[^A-Za-z0-9_\-]/', '_', $schoolYear);
+                $tsPath = $csvDir . DIRECTORY_SEPARATOR . 'historical_schedules_' . $schoolYearSafe . '_' . date('Ymd_His') . '.csv';
+                $fp = @fopen($tsPath, 'a');
+
+                if (!$fp) {
+                    throw new \RuntimeException('Failed to open timestamped CSV for appending: ' . $tsPath);
+                }
+
+                $writeHeader = !file_exists($tsPath) || filesize($tsPath) === 0;
+                if ($writeHeader) {
+                    fputcsv($fp, $header);
+                }
+
+                foreach ($schedules as $schedule) {
+                    $teacherName = trim(($schedule['first_name'] ?? '') . ' ' . ($schedule['last_name'] ?? '')) ?: ($schedule['employee_id'] ?? '');
+                    $subjectName = (isset($schedule['subject_code']) ? $schedule['subject_code'] . ' - ' : '') . ($schedule['subject_name'] ?? '');
+                    $roomName = $schedule['room_number'] ?? '';
+
+                    $row = [
+                        $schedule['id'] ?? '',
+                        $schedule['teacher_id'] ?? '',
+                        $teacherName,
+                        $schedule['subject_id'] ?? '',
+                        $subjectName,
+                        $schedule['section_id'] ?? '',
+                        $schedule['section_name'] ?? '',
+                        $schedule['room_id'] ?? '',
+                        $roomName,
+                        $schedule['day_of_week'] ?? '',
+                        $schedule['start_time'] ?? '',
+                        $schedule['end_time'] ?? '',
+                        $schedule['semester'] ?? '',
+                        $schedule['school_year'] ?? '',
+                        $schedule['status'] ?? '',
+                        $schedule['ai_generated'] ?? 0,
+                        $schedule['confidence_score'] ?? '',
+                        $schedule['created_at'] ?? date('Y-m-d H:i:s')
+                    ];
+
+                    fputcsv($fp, $row);
+                }
+
+                fclose($fp);
+                log_message('info', 'ArchiveAll wrote to timestamped CSV: ' . $tsPath);
+                $usedCsvPath = $tsPath;
+            } catch (\Throwable $e) {
+                log_message('error', 'ArchiveAll CSV write failed: ' . $e->getMessage());
+                return redirect()->to('/schedules')->with('error', 'Failed to write to historical CSV file.');
+            }
+
+            // Delete them from schedules table
+            try {
+                $this->scheduleModel
+                    ->where('semester', $semester)
+                    ->where('school_year', $schoolYear)
+                    ->where('status', 'active')
+                    ->delete();
+            } catch (\Throwable $e) {
+                log_message('error', 'ArchiveAll delete failed: ' . $e->getMessage());
+                return redirect()->to('/schedules')->with('error', 'Failed to delete schedules after archiving.');
+            }
+
+            return redirect()->to('/schedules?semester=' . urlencode($semester) . '&school_year=' . urlencode($schoolYear) . '&status=active')->with('success', 'Archived ' . count($schedules) . ' schedules to CSV and removed them from active schedules.');
+        } catch (\Throwable $e) {
+            log_message('error', 'ArchiveAll error: ' . $e->getMessage());
+            return redirect()->to('/schedules')->with('error', 'An unexpected error occurred while archiving schedules.');
+        }
+    }
+
+    /**
      * Approve a single schedule and notify admins.
      * Accessible by program_chair and admin.
      */
@@ -310,7 +507,7 @@ class Schedules extends BaseController
         }
 
         $semester = $this->request->getPost('semester');
-        $schoolYear = $this->request->getPost('school_year');
+        $schoolYear = $this->request->getPost('school_year') ?? default_school_year();
 
         if (empty($semester) || empty($schoolYear)) {
             return redirect()->to('/schedules')->with('error', 'Missing semester or school year');
@@ -379,7 +576,7 @@ class Schedules extends BaseController
         }
 
         $semester = $this->request->getPost('semester') ?? $this->request->getGet('semester');
-        $schoolYear = $this->request->getPost('school_year') ?? $this->request->getGet('school_year');
+        $schoolYear = $this->request->getPost('school_year') ?? $this->request->getGet('school_year') ?? default_school_year();
 
         if (empty($semester) || empty($schoolYear)) {
             return redirect()->to('/schedules')->with('error', 'Missing semester or school year');
@@ -439,7 +636,7 @@ class Schedules extends BaseController
     public function calendar()
     {
         $semester = $this->request->getGet('semester') ?? 'First Semester';
-        $schoolYear = $this->request->getGet('school_year') ?? '2024-2025';
+        $schoolYear = $this->request->getGet('school_year') ?? default_school_year();
 
         // If the current user is a teacher, show only their schedules.
         $user = $this->currentUser;

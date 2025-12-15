@@ -16,7 +16,14 @@ echo "File exists: " . (file_exists($scriptPath) ? 'YES' : 'NO') . "<br>";
 // Test 3: Run ML Script
 echo "<h2>3. Run ML Script</h2>";
 $semester = 'First Semester';
-$schoolYear = '2024-2025';
+// dynamic default school year
+$month = (int) date('n');
+$year = (int) date('Y');
+if ($month >= 6) {
+    $schoolYear = sprintf('%d-%d', $year, $year + 1);
+} else {
+    $schoolYear = sprintf('%d-%d', $year - 1, $year);
+}
 $command = sprintf('python "%s" generate "%s" "%s" 2>&1', $scriptPath, $semester, $schoolYear);
 echo "Command: " . htmlspecialchars($command) . "<br><br>";
 
