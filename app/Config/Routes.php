@@ -63,6 +63,8 @@ $routes->get('/schedules/delete/(:num)', 'Schedules::delete/$1');
 $routes->post('/schedules/activate', 'Schedules::activate');
 $routes->post('/schedules/optimize', 'Schedules::optimize');
 $routes->get('/schedules/calendar', 'Schedules::calendar');
+// Export schedules as PDF
+$routes->get('/schedules/exportPdf', 'Schedules::exportPdf');
 // Archive active schedules (append to historical CSV and delete)
 $routes->post('/schedules/archiveAll', 'Schedules::archiveAll');
 // Admin: delete all active schedules for a semester/school year

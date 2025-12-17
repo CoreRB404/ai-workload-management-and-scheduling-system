@@ -114,6 +114,21 @@
 <!-- Schedules Table -->
 <div class="card">
     <div class="card-body">
+        <div class="mb-3 text-end">
+            <?php if (in_array($userRole, ['admin','program_chair','teacher'])): ?>
+            <form method="get" action="<?= base_url('schedules/exportPdf') ?>" class="d-inline">
+                <input type="hidden" name="semester" value="<?= esc($semester) ?>">
+                <input type="hidden" name="school_year" value="<?= esc($school_year) ?>">
+                <input type="hidden" name="status" value="<?= esc($status) ?>">
+                <?php if ($userRole === 'teacher' && session()->get('teacher_id')): ?>
+                    <input type="hidden" name="teacher_id" value="<?= session()->get('teacher_id') ?>">
+                <?php endif; ?>
+                <button type="submit" class="btn btn-outline-primary">
+                    <i class="fas fa-file-pdf"></i> Export PDF
+                </button>
+            </form>
+            <?php endif; ?>
+        </div>
         <div class="table-responsive">
             <table class="table table-hover">
                 <thead>

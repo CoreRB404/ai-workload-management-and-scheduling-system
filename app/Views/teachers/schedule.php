@@ -10,6 +10,9 @@
         <a href="<?= base_url('teachers') ?>" class="btn btn-secondary">
             <i class="fas fa-arrow-left"></i> Back to Teachers
         </a>
+        <a href="<?= base_url('schedules/exportPdf?teacher_id=' . $teacher['id'] . '&semester=' . urlencode($semester) . '&school_year=' . urlencode($school_year)) ?>" class="btn btn-primary ms-2">
+            <i class="fas fa-file-pdf"></i> Export PDF
+        </a>
     </div>
 </div>
 

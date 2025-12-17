@@ -6,13 +6,12 @@
     <div class="hero-inner">
         <div class="hero-copy">
             <div style="margin-bottom:10px"><span class="logo-badge">AI Scheduler <span style="font-size:16px;opacity:.95;">✨</span></span></div>
-            <h1>Smart scheduling — made simple</h1>
-            <p class="lead">Let AI help you create and manage timetables faster. </p>
+            <h2><strong>AI-driven Workload Management & Scheduling System</strong></h2>
 
-            <div style="display:flex;gap:12px;align-items:center">
-                <a class="btn-cta" href="<?= site_url('auth/login') ?>">Login</a>
-                
-            </div>
+            <p class="subtext" style="margin-top:6px;font-weight:600;opacity:.95">Smart scheduling — made simple</p>
+           
+
+           
         </div>
 
         <div class="hero-visual">

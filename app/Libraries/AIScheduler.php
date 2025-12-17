@@ -22,18 +22,92 @@ class AIScheduler
         $this->draftScheduleModel = new DraftScheduleModel();
     }
     
-    public function generateSchedule($semester, $schoolYear, $sections = [])
+    /**
+     * Generate schedule. By default starts the ML script asynchronously
+     * to avoid web-request timeouts. Pass $blocking = true to run synchronously.
+     *
+     * @param string $semester
+     * @param string $schoolYear
+     * @param array $sections
+     * @param bool $blocking
+     * @return array
+     */
+    public function generateSchedule($semester, $schoolYear, $sections = [], $blocking = false)
     {
         $scriptPath = ROOTPATH . 'ml_scheduler.py';
-        $command = sprintf('python "%s" generate "%s" "%s" 2>&1', $scriptPath, $semester, $schoolYear);
-        
-        log_message('info', 'AI Scheduler Command (sync): ' . $command);
-        
-        // Execute synchronously and wait for completion
-        exec($command, $output, $returnCode);
-        
-        log_message('info', 'Python script completed with return code: ' . $returnCode);
-        log_message('info', 'Python output: ' . implode("\n", $output));
+        $python = $this->pythonPath ?: 'python';
+        $args = sprintf('generate %s %s', escapeshellarg($semester), escapeshellarg($schoolYear));
+
+        if ($blocking) {
+            if (function_exists('set_time_limit')) {
+                @set_time_limit(0);
+            }
+
+            $command = sprintf('%s %s %s 2>&1', $python, escapeshellarg($scriptPath), $args);
+            log_message('info', 'AI Scheduler Command (sync): ' . $command);
+            exec($command, $output, $returnCode);
+            log_message('info', 'Python script completed with return code: ' . $returnCode);
+            log_message('info', 'Python output: ' . implode("\n", $output));
+        } else {
+            $isWindows = stripos(PHP_OS, 'WIN') === 0;
+
+            // Prepare safe args and log/status paths
+            $argSemester = escapeshellarg($semester);
+            $argYear = escapeshellarg($schoolYear);
+            $argsSafe = 'generate ' . $argSemester . ' ' . $argYear;
+
+            $logPath = WRITEPATH . 'ml_scheduler_run.log';
+            $statusPath = WRITEPATH . 'ml_generation_status.json';
+
+            // Ensure writable directory exists (WRITEPATH should point to writable folder)
+            if (!is_dir(dirname($logPath))) {
+                @mkdir(dirname($logPath), 0777, true);
+            }
+
+            if ($isWindows) {
+                // Use cmd /C to allow redirection on Windows. Quote arguments properly.
+                $pythonEsc = escapeshellarg($python);
+                $scriptEsc = escapeshellarg($scriptPath);
+                $logEsc = escapeshellarg($logPath);
+
+                $cmdInside = $pythonEsc . ' ' . $scriptEsc . ' ' . $argSemester . ' ' . $argYear . ' > ' . $logEsc . ' 2>&1';
+                // start a detached cmd that runs the python command and redirects output
+                $bgCommand = 'start "" /B cmd /C ' . $cmdInside;
+
+                @pclose(@popen($bgCommand, 'r'));
+                log_message('info', 'AI Scheduler started in background (Windows): ' . $bgCommand);
+            } else {
+                // POSIX background execution with output redirected to log
+                $pythonEsc = escapeshellarg($python);
+                $scriptEsc = escapeshellarg($scriptPath);
+                $logEsc = escapeshellarg($logPath);
+
+                $bgCommand = sprintf('%s %s %s > %s 2>&1 &', $pythonEsc, $scriptEsc, $argsSafe, $logEsc);
+                @exec($bgCommand);
+                log_message('info', 'AI Scheduler started in background (POSIX): ' . $bgCommand);
+            }
+
+            // Write a simple JSON status file so the UI can show a generation-in-progress state
+            $status = [
+                'success' => true,
+                'message' => 'AI schedule generation started in background',
+                'started_at' => date('c'),
+                'log' => $logPath
+            ];
+
+            @file_put_contents($statusPath, json_encode($status, JSON_PRETTY_PRINT));
+
+            return [
+                'success' => true,
+                'message' => 'AI schedule generation started in background',
+                'schedules' => [],
+                'total_generated' => 0,
+                'errors' => [],
+                'statistics' => [],
+                'status_file' => $statusPath,
+                'log_file' => $logPath
+            ];
+        }
         
         // Check draft_schedules table to see if schedules were created
         $count = $this->draftScheduleModel

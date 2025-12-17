@@ -2,3 +2,12 @@ pandas
 numpy
 scikit-learn
 mysql-connector-python
+
+# Local assistant dependencies
+llama-cpp-python
+fastapi
+uvicorn[standard]
+python-dotenv
+requests
+
+openai

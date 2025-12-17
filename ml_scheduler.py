@@ -10,6 +10,7 @@ import glob
 import mysql.connector
 from datetime import datetime
 import random  # For room variety
+import traceback
 
 class ScheduleMLModel:
     def __init__(self):
@@ -304,11 +305,15 @@ class ScheduleMLModel:
             
             # Generate schedules for each assigned subject
             for subject in section_subjects:
-                # Each subject needs sessions based on hours_per_week (3 hours = 3 sessions)
-                sessions_needed = subject['hours_per_week']
+                # Scheduling policy: create one-hour sessions. For a subject with
+                # hours_per_week = 3, create 3 separate 1-hour sessions (can be
+                # on different days/times). This matches expectation: 14 subjects
+                # * 3 hours = 42 one-hour sessions.
+                sessions_needed = int(subject.get('hours_per_week') or 1)
+                session_duration = 1  # each generated session is 1 hour long
                 sessions_created = 0
-                
-                # Try to create multiple sessions for this subject-section combo
+
+                # Try to create the required number of 1-hour sessions for this subject-section combo
                 for session_num in range(sessions_needed):
                     # Find best available slot and teacher for this session
                     # Shuffle both days and times for better variety
@@ -397,8 +402,8 @@ class ScheduleMLModel:
                                         teachers_to_try = remaining_teachers
                                 
                                 for teacher_id in teachers_to_try:
-                                    # Calculate end time for the slot
-                                    end_time = self.get_end_time(time, 1)
+                                    # Calculate end time for the slot based on session duration
+                                    end_time = self.get_end_time(time, session_duration)
 
                                     # Create unique keys for conflict checking including range
                                     teacher_slot = ('teacher', teacher_id, day, time, end_time)
@@ -413,7 +418,7 @@ class ScheduleMLModel:
                                         # Also check database for existing schedules using overlap checks
                                         if self.is_slot_available(cursor, teacher_id, 
                                                                  section['id'], room['id'], 
-                                                                 day, time, semester, school_year):
+                                                                 day, time, semester, school_year, session_duration):
                                             # Calculate confidence (use ML confidence for predicted teacher, lower for others)
                                             if 'error' not in prediction and teacher_id == ml_predicted_teacher:
                                                 confidence = prediction['confidence']
@@ -510,7 +515,16 @@ class ScheduleMLModel:
                         continue
 
                     # Check DB availability for min_t
-                    if self.is_slot_available(cursor, min_t, cand['section_id'], cand['room_id'], cand['day_of_week'], cand['start_time'], semester, school_year):
+                    # derive duration from candidate's start/end times (fallback to 1 hour)
+                    cand_start = cand.get('start_time')
+                    cand_end = cand.get('end_time')
+                    try:
+                        dur_minutes = max(60, self.parse_time_to_minutes(cand_end) - self.parse_time_to_minutes(cand_start))
+                        cand_duration = int(dur_minutes / 60)
+                    except Exception:
+                        cand_duration = 1
+
+                    if self.is_slot_available(cursor, min_t, cand['section_id'], cand['room_id'], cand['day_of_week'], cand['start_time'], semester, school_year, cand_duration):
                         cand['teacher_id'] = min_t
                         counts[max_t] -= 1
                         counts[min_t] += 1
@@ -536,7 +550,7 @@ class ScheduleMLModel:
 
         return schedules
     
-    def is_slot_available(self, cursor, teacher_id, section_id, room_id, day, time, semester, school_year):
+    def is_slot_available(self, cursor, teacher_id, section_id, room_id, day, time, semester, school_year, duration=1):
         """Check if a time slot is available"""
         # New: use overlap detection using start and end times
         # Expect 'time' is start_time string and function caller provides end_time via 'time_end' variable
@@ -546,8 +560,8 @@ class ScheduleMLModel:
         # For clarity, this function will be updated by caller; here assume 'time' is start and we will
         # compute end_time from start (1 hour sessions) if not provided.
         start_time = time
-        # compute end_time if caller didn't supply; default 1 hour
-        end_time = self.get_end_time(start_time, 1)
+        # compute end_time based on duration (hours)
+        end_time = self.get_end_time(start_time, duration)
 
         # Teacher overlap check (schedules and draft_schedules)
         overlap_query = "NOT (end_time <= %s OR start_time >= %s)"
@@ -626,66 +640,78 @@ class ScheduleMLModel:
     
     def get_end_time(self, start_time, duration):
         """Calculate end time based on start time and duration (always 1 hour sessions)"""
-        hour = int(start_time.split(':')[0])
-        end_hour = hour + 1  # Each session is 1 hour
+        try:
+            hour = int(start_time.split(':')[0])
+        except Exception:
+            hour = 0
+        end_hour = hour + int(duration)
+        # wrap-around not expected in typical schedules, but ensure two-digit
         return f"{end_hour:02d}:00:00"
 
 def main():
-    if len(sys.argv) < 2:
-        print(json.dumps({"error": "No command specified"}))
-        return
-    
-    command = sys.argv[1]
-    ml_model = ScheduleMLModel()
-    
-    if command == "train":
-        result = ml_model.train_model()
-        print(json.dumps(result))
-    
-    elif command == "generate":
-        if len(sys.argv) < 4:
-            print(json.dumps({"error": "Missing semester and school_year parameters"}))
+    try:
+        if len(sys.argv) < 2:
+            print(json.dumps({"error": "No command specified"}))
             return
-        
-        semester = sys.argv[2]
-        school_year = sys.argv[3]
-        
-        # Load or train model
-        if not ml_model.load_model():
-            train_result = ml_model.train_model()
-            if not train_result['success']:
-                print(json.dumps(train_result))
+
+        command = sys.argv[1]
+        ml_model = ScheduleMLModel()
+
+        if command == "train":
+            result = ml_model.train_model()
+            print(json.dumps(result))
+
+        elif command == "generate":
+            if len(sys.argv) < 4:
+                print(json.dumps({"error": "Missing semester and school_year parameters"}))
                 return
-        
-        schedules = ml_model.generate_optimal_schedule(semester, school_year)
-        
-        # Insert into draft_schedules table instead of schedules
-        conn = ml_model.connect_db()
-        cursor = conn.cursor()
-        
-        for schedule in schedules:
-            cursor.execute("""
-                INSERT INTO draft_schedules 
-                (teacher_id, subject_id, section_id, room_id, day_of_week, 
-                 start_time, end_time, semester, school_year, ai_generated, confidence_score)
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-            """, (schedule['teacher_id'], schedule['subject_id'], schedule['section_id'],
-                  schedule['room_id'], schedule['day_of_week'], schedule['start_time'],
-                  schedule['end_time'], schedule['semester'], schedule['school_year'],
-                  schedule['ai_generated'], schedule['confidence_score']))
-        
-        conn.commit()
-        cursor.close()
-        conn.close()
-        
-        print(json.dumps({
-            "success": True,
-            "schedules": schedules,
-            "total": len(schedules)
-        }))
-    
-    else:
-        print(json.dumps({"error": f"Unknown command: {command}"}))
+
+            semester = sys.argv[2]
+            school_year = sys.argv[3]
+
+            # Load or train model
+            if not ml_model.load_model():
+                train_result = ml_model.train_model()
+                if not train_result['success']:
+                    print(json.dumps(train_result))
+                    return
+
+            schedules = ml_model.generate_optimal_schedule(semester, school_year)
+
+            # Insert into draft_schedules table instead of schedules
+            conn = ml_model.connect_db()
+            cursor = conn.cursor()
+
+            for schedule in schedules:
+                cursor.execute("""
+                    INSERT INTO draft_schedules 
+                    (teacher_id, subject_id, section_id, room_id, day_of_week, 
+                     start_time, end_time, semester, school_year, ai_generated, confidence_score)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                """, (schedule['teacher_id'], schedule['subject_id'], schedule['section_id'],
+                      schedule['room_id'], schedule['day_of_week'], schedule['start_time'],
+                      schedule['end_time'], schedule['semester'], schedule['school_year'],
+                      schedule['ai_generated'], schedule['confidence_score']))
+
+            conn.commit()
+            cursor.close()
+            conn.close()
+
+            print(json.dumps({
+                "success": True,
+                "schedules": schedules,
+                "total": len(schedules)
+            }))
+
+        else:
+            print(json.dumps({"error": f"Unknown command: {command}"}))
+    except Exception as e:
+        tb = traceback.format_exc()
+        try:
+            print(json.dumps({"success": False, "error": str(e), "traceback": tb}))
+        except Exception:
+            # fallback plain print
+            print({'success': False, 'error': str(e)})
 
 if __name__ == "__main__":
     main()

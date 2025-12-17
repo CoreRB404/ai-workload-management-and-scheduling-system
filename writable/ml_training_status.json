@@ -1,9 +1,9 @@
 {
     "success": true,
-    "message": "Model trained successfully on 294 historical records",
-    "accuracy": 0.9591836734693877,
+    "message": "Training finished.",
+    "accuracy": null,
     "files": [],
-    "trained_at": "2025-12-14T16:57:07+00:00",
+    "trained_at": "2025-12-16T20:51:30+00:00",
     "rows": null,
     "cv_mean": 0.8571428571428571,
     "test_accuracy": 0.9047619047619048

@@ -145,26 +145,46 @@ class Dashboard extends BaseController
             log_message('info', 'POST received - Semester: ' . $semester . ', Year: ' . $schoolYear);
 
             try {
-                $aiScheduler = new AIScheduler();
-                $result = $aiScheduler->generateSchedule($semester, $schoolYear);
-                
-                log_message('info', 'AI Result - Success: ' . $result['success'] . ', Generated: ' . $result['total_generated']);
+                // Ensure PHP won't timeout while waiting for the scheduler
+                if (function_exists('set_time_limit')) {
+                    @set_time_limit(0);
+                }
+                @ini_set('max_execution_time', '0');
 
-                if ($result['success'] && $result['total_generated'] > 0) {
+                $aiScheduler = new AIScheduler();
+                // Run synchronously so clicking Generate populates DB immediately
+                $result = $aiScheduler->generateSchedule($semester, $schoolYear, [], true);
+
+                log_message('info', 'AI Result - Success: ' . ($result['success'] ? '1' : '0') . ', Generated: ' . ($result['total_generated'] ?? 0));
+
+                // If started in background, inform user and return to drafts page
+                if (!empty($result['message']) && $result['success'] && empty($result['total_generated'])) {
+                    $info = $result['message'] . ' Draft schedules will appear in the Drafts page when ready.';
+                    if (!empty($result['status_file'])) {
+                        $info .= ' Status file: ' . $result['status_file'];
+                    }
+                    if (!empty($result['log_file'])) {
+                        $info .= ' Log file: ' . $result['log_file'];
+                    }
+                    return redirect()->to('/dashboard/drafts?semester=' . urlencode($semester) . '&school_year=' . urlencode($schoolYear))
+                        ->with('info', $info);
+                }
+
+                if ($result['success'] && (!empty($result['total_generated']) && $result['total_generated'] > 0)) {
                     $message = "Successfully generated {$result['total_generated']} draft schedules using AI!";
                     if (!empty($result['errors'])) {
                         $message .= " (with " . count($result['errors']) . " errors)";
                     }
                     return redirect()->to('/dashboard/drafts?semester=' . urlencode($semester) . '&school_year=' . urlencode($schoolYear))
                         ->with('success', $message);
-                } else {
-                    $errorMsg = 'Failed to generate schedules. ';
-                    if (!empty($result['errors'])) {
-                        $errorMsg .= 'Errors: ' . implode(' | ', array_slice($result['errors'], 0, 3));
-                    }
-                    log_message('error', 'Generation failed: ' . $errorMsg);
-                    return redirect()->back()->with('error', $errorMsg);
                 }
+
+                $errorMsg = 'Failed to generate schedules. ';
+                if (!empty($result['errors'])) {
+                    $errorMsg .= 'Errors: ' . implode(' | ', array_slice($result['errors'], 0, 3));
+                }
+                log_message('error', 'Generation failed: ' . $errorMsg);
+                return redirect()->back()->with('error', $errorMsg);
             } catch (\Exception $e) {
                 log_message('error', 'Exception in generateSchedule: ' . $e->getMessage());
                 return redirect()->back()->with('error', 'Exception: ' . $e->getMessage());

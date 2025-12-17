@@ -633,6 +633,145 @@ class Schedules extends BaseController
         return redirect()->to('/schedules')->with('success', $message);
     }
 
+    /**
+     * Export schedules as PDF.
+     * Accepts optional GET params: teacher_id, semester, school_year, status
+     */
+    public function exportPdf()
+    {
+        $user = $this->currentUser;
+
+        // Immediate direct-path debug write (fallback if WRITEPATH or CI logging isn't working)
+        try {
+            $projectRoot = realpath(__DIR__ . '/../../');
+            if ($projectRoot) {
+                $directDbg = $projectRoot . DIRECTORY_SEPARATOR . 'writable' . DIRECTORY_SEPARATOR . 'debug_pdf_export_direct.log';
+                $directLine = date('c') . ' | ENTRY | user:' . ($user['email'] ?? ($user['id'] ?? 'guest')) . ' | url:' . (isset($_SERVER['REQUEST_URI']) ? $_SERVER['REQUEST_URI'] : '') . PHP_EOL;
+                @file_put_contents($directDbg, $directLine, FILE_APPEND | LOCK_EX);
+                @error_log(trim($directLine));
+            }
+        } catch (\Throwable $_) {
+            // ignore
+        }
+        $semester = $this->request->getGet('semester') ?? 'First Semester';
+        $schoolYear = $this->request->getGet('school_year') ?? default_school_year();
+        $status = $this->request->getGet('status') ?? 'active';
+        $teacherId = $this->request->getGet('teacher_id');
+
+        // Require authentication for exports unless teacher_id is explicitly provided
+        if (!$user && empty($teacherId)) {
+            return redirect()->to('/auth/login');
+        }
+
+        // Log request for debugging (primary logger and a lightweight fallback file)
+        try {
+            $caller = $user['email'] ?? ($user['id'] ?? 'guest');
+            log_message('info', 'Export PDF requested by: ' . $caller . ' | semester=' . $semester . ' | school_year=' . $schoolYear . ' | status=' . $status . ' | teacher_id=' . ($teacherId ?? ''));
+        } catch (\Throwable $e) {
+            // ignore logging failures
+        }
+
+        // Fallback debug file (use WRITEPATH which should be writable). This helps when the CI logger is not creating today's log file.
+        try {
+            $dbgFile = WRITEPATH . 'debug_pdf_export.log';
+            $dbgLine = date('c') . ' | REQUEST | user:' . ($user['email'] ?? ($user['id'] ?? 'guest')) . ' | semester=' . $semester . ' | school_year=' . $schoolYear . ' | status=' . $status . ' | teacher_id=' . ($teacherId ?? '') . PHP_EOL;
+            @file_put_contents($dbgFile, $dbgLine, FILE_APPEND | LOCK_EX);
+        } catch (\Throwable $_) {
+            // ignore
+        }
+
+        // Determine which schedules to export
+        if (!empty($teacherId)) {
+            $schedules = $this->scheduleModel->getTeacherSchedule($teacherId, $semester, $schoolYear);
+            $title = 'Teacher Schedule';
+        } else {
+            // If current user is a teacher and no teacher_id provided, export their schedule
+            if ($user && $user['role'] === 'teacher' && !empty($user['teacher_id'])) {
+                $schedules = $this->scheduleModel->getTeacherSchedule($user['teacher_id'], $semester, $schoolYear);
+                $title = 'My Schedule';
+            } else {
+                // Admin / program chair export: export by semester/school_year/status
+                $schedules = $this->scheduleModel->getSchedulesBySemester($semester, $schoolYear, $status);
+                $title = 'Schedules - ' . ucfirst($status);
+            }
+        }
+
+        $data = [
+            'schedules' => $schedules,
+            'semester' => $semester,
+            'school_year' => $schoolYear,
+            'title' => $title
+        ];
+
+        // Render HTML view for PDF
+        try {
+            $html = view('schedules/pdf', $data);
+        } catch (\Throwable $e) {
+            // Log detailed exception info and write a small debug file to writable for easier diagnosis
+            $msg = 'PDF view render failed: ' . $e->getMessage();
+            $details = $msg . "\nFile: " . $e->getFile() . "\nLine: " . $e->getLine() . "\nTrace:\n" . $e->getTraceAsString();
+            log_message('error', $details);
+            try {
+                @file_put_contents(WRITEPATH . 'debug_pdf_export.log', date('c') . ' | ' . $details . PHP_EOL . PHP_EOL, FILE_APPEND | LOCK_EX);
+            } catch (\Throwable $_) {
+                // ignore write failures
+            }
+            return redirect()->back()->with('error', 'Failed to render PDF content. Check logs for details.');
+        }
+
+        // Defensive checks and cleanup before calling TCPDF
+        // Clear any stray output buffers to avoid mixed output (TCPDF can be sensitive to prior output)
+        while (ob_get_level() > 0) {
+            @ob_end_clean();
+        }
+
+        // Ensure TCPDF is available (don't pass a leading backslash to class_exists)
+        if (!class_exists('TCPDF')) {
+            log_message('error', 'TCPDF class not found. Ensure composer dependencies are installed.');
+            return redirect()->back()->with('error', 'PDF generation library not available. Run "composer install".');
+        }
+
+        // If there are no schedules, return early
+        if (empty($schedules)) {
+            return redirect()->back()->with('info', 'No schedules to export for the selected filters.');
+        }
+
+        // Use TCPDF to generate PDF (tcpdf is in composer.json)
+        try {
+            $pdf = new \TCPDF();
+            $pdf->SetCreator('AI Scheduler');
+            $pdf->SetAuthor('AI Scheduler');
+            $pdf->SetTitle($data['title']);
+            $pdf->setPrintHeader(false);
+            $pdf->setPrintFooter(false);
+            $pdf->SetMargins(15, 10, 15);
+            $pdf->AddPage();
+            // Ensure a Unicode-capable font is selected for proper rendering (DejaVu Sans is bundled with TCPDF)
+            try {
+                $pdf->SetFont('dejavusans', '', 10);
+            } catch (\Throwable $_) {
+                // Fall back gracefully if the font isn't present
+                @log_message('warning', 'Failed to set DejaVu font for TCPDF, continuing with defaults.');
+            }
+            $pdf->writeHTML($html, true, false, true, false, '');
+
+            // Generate PDF as string and return via CodeIgniter response to avoid TCPDF exit()
+            $pdfData = $pdf->Output('', 'S');
+            log_message('info', 'PDF generated for export: ' . strlen($pdfData) . ' bytes');
+            $filename = preg_replace('/[^A-Za-z0-9_\-]/', '_', $data['title']) . '_' . str_replace(' ', '_', $semester) . '_' . $schoolYear . '.pdf';
+
+            $this->response->setHeader('Content-Type', 'application/pdf');
+            $this->response->setHeader('Content-Disposition', 'attachment; filename="' . $filename . '"');
+            $this->response->setHeader('Content-Length', (string) strlen($pdfData));
+            $this->response->setBody($pdfData);
+
+            return $this->response;
+        } catch (\Throwable $e) {
+            log_message('error', 'PDF export failed: ' . $e->getMessage());
+            return redirect()->back()->with('error', 'Failed to generate PDF. Check logs.');
+        }
+    }
+
     public function calendar()
     {
         $semester = $this->request->getGet('semester') ?? 'First Semester';
@@ -712,4 +851,31 @@ class Schedules extends BaseController
     // (Scan conflicts feature removed)
 
     // (Export conflicts feature removed)
+
+    /**
+     * Simple ping endpoint for debugging controller reachability and writable file writes.
+     * Visit: /schedules/ping
+     */
+    public function ping()
+    {
+        try {
+            $projectRoot = realpath(__DIR__ . '/../../');
+            $writable = $projectRoot . DIRECTORY_SEPARATOR . 'writable';
+
+            $lines = [];
+            $lines[] = date('c') . ' | PING | pid:' . getmypid() . ' | uri:' . ($_SERVER['REQUEST_URI'] ?? '') . PHP_EOL;
+
+            // write to debug_pdf_export_direct.log
+            @file_put_contents($writable . DIRECTORY_SEPARATOR . 'debug_pdf_export_direct.log', implode('', $lines), FILE_APPEND | LOCK_EX);
+
+            // write to debug_pdf_export.log
+            @file_put_contents($writable . DIRECTORY_SEPARATOR . 'debug_pdf_export.log', implode('', $lines), FILE_APPEND | LOCK_EX);
+
+            // return plain text so CI won't try to render a view
+            return $this->response->setBody('PING OK')->setStatusCode(200)->setHeader('Content-Type', 'text/plain');
+        } catch (\Throwable $e) {
+            @file_put_contents(__DIR__ . DIRECTORY_SEPARATOR . 'ping_error.log', $e->getMessage(), FILE_APPEND | LOCK_EX);
+            return $this->response->setBody('PING FAILED')->setStatusCode(500)->setHeader('Content-Type', 'text/plain');
+        }
+    }
 }
