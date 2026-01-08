@@ -83,4 +83,14 @@ class Security extends BaseConfig
      * @see https://codeigniter4.github.io/userguide/libraries/security.html#redirection-on-failure
      */
     public bool $redirect = (ENVIRONMENT === 'production');
+
+    /**
+     * --------------------------------------------------------------------------
+     * CSRF Exclude URIs
+     * --------------------------------------------------------------------------
+     *
+     * Set to true to disable CSRF protection for specific URIs.
+     * The array must contain full URI strings.
+     */
+    public array $excludeURIs = ['chatbot/chat'];
 }

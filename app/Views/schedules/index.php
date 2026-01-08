@@ -3,7 +3,13 @@
 <?= $this->section('content') ?>
 <div class="row mb-4">
     <div class="col">
-        <h1><i class="fas fa-calendar-alt"></i> Schedules</h1>
+        <h3>
+            <i class="fas fa-calendar-alt"></i> Schedules
+            <span class="badge bg-primary ms-2"><?= isset($schedules) ? (($status == 'active') ? 'Active: ' . count($schedules) : 'Total: ' . count($schedules)) : 0 ?></span>
+            <?php if (!empty($approval_marker) && $status === 'active'): ?>
+                <span class="badge bg-success ms-2">PC Approved by <?= esc($approval_marker['approved_by'] ?? 'PC') ?> on <?= esc(date('M j, Y', strtotime($approval_marker['approved_at'] ?? date('c')))) ?></span>
+            <?php endif; ?>
+        </h3>
         <p class="text-muted">Manage and view all schedules</p>
     </div>
     <div class="col-auto">
@@ -23,14 +29,28 @@
             <div class="col-md-3">
                 <label class="form-label">Semester</label>
                 <select class="form-select" name="semester">
-                    <option value="First Semester" <?= $semester == 'First Semester' ? 'selected' : '' ?>>First Semester</option>
-                    <option value="Second Semester" <?= $semester == 'Second Semester' ? 'selected' : '' ?>>Second Semester</option>
-                    <option value="Summer" <?= $semester == 'Summer' ? 'selected' : '' ?>>Summer</option>
+                    <?php if (!empty($available_semesters)): ?>
+                        <?php foreach ($available_semesters as $sem): ?>
+                            <option value="<?= esc($sem) ?>" <?= $semester == $sem ? 'selected' : '' ?>><?= esc($sem) ?></option>
+                        <?php endforeach; ?>
+                    <?php else: ?>
+                        <option value="First Semester" <?= $semester == 'First Semester' ? 'selected' : '' ?>>First Semester</option>
+                        <option value="Second Semester" <?= $semester == 'Second Semester' ? 'selected' : '' ?>>Second Semester</option>
+                        <option value="Summer" <?= $semester == 'Summer' ? 'selected' : '' ?>>Summer</option>
+                    <?php endif; ?>
                 </select>
             </div>
             <div class="col-md-3">
                 <label class="form-label">School Year</label>
-                <input type="text" class="form-control" name="school_year" value="<?= esc($school_year) ?>">
+                <select class="form-select" name="school_year">
+                    <?php if (!empty($available_years)): ?>
+                        <?php foreach ($available_years as $y): ?>
+                            <option value="<?= esc($y) ?>" <?= $school_year == $y ? 'selected' : '' ?>><?= esc($y) ?></option>
+                        <?php endforeach; ?>
+                    <?php else: ?>
+                        <option value="<?= esc($school_year) ?>"><?= esc($school_year) ?></option>
+                    <?php endif; ?>
+                </select>
             </div>
             <div class="col-md-3">
                 <label class="form-label">Status</label>
@@ -160,7 +180,7 @@
                             </td>
                             <td>
                                 <?= esc($schedule['section_name']) ?><br>
-                                <small class="text-muted"><?= esc($schedule['level']) ?></small>
+                                <small class="text-muted"><?= esc($schedule['level'] ?? '') ?><?= !empty($schedule['program']) ? ' • ' . esc($schedule['program']) : '' ?></small>
                             </td>
                             <td><?= esc($schedule['room_number']) ?></td>
                             <td>

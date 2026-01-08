@@ -1,8 +1,8 @@
 [
     {
-        "time": "2025-12-16T20:31:56+00:00",
+        "time": "2025-12-30T04:40:01+00:00",
         "method": "GET",
-        "uri": "http:\/\/localhost\/cccc%20-%20Copy\/index.php\/users\/edit\/11",
+        "uri": "http:\/\/localhost\/cccc%20-%20Copy\/index.php\/users\/edit\/3",
         "headers": {
             "Host": "localhost",
             "Connection": "keep-alive",
@@ -16,31 +16,28 @@
             "Sec-Fetch-Mode": "navigate",
             "Sec-Fetch-User": "?1",
             "Sec-Fetch-Dest": "document",
-            "Referer": "http:\/\/localhost\/cccc%20-%20Copy\/users?role=program_chair",
+            "Referer": "http:\/\/localhost\/cccc%20-%20Copy\/users?role=teacher",
             "Accept-Encoding": "gzip, deflate, br, zstd",
             "Accept-Language": "en-US,en;q=0.9",
-            "Cookie": "csrf_cookie_name=e6236d84824c144df861214a1656e5b5; ci_session=28d22e0f29284319cdcd20fa2ecf29d6"
+            "Cookie": "csrf_cookie_name=546b72483c24ee05fcae2730c28f3a36; ci_session=ca067d62a51b35b5e302760e4b06b889"
         },
         "cookies": {
-            "csrf_cookie_name": "e6236d84824c144df861214a1656e5b5",
-            "ci_session": "28d22e0f29284319cdcd20fa2ecf29d6"
+            "csrf_cookie_name": "546b72483c24ee05fcae2730c28f3a36",
+            "ci_session": "ca067d62a51b35b5e302760e4b06b889"
         },
         "post": [],
         "rawBody": null
     },
     {
-        "time": "2025-12-16T20:32:01+00:00",
-        "method": "POST",
-        "uri": "http:\/\/localhost\/cccc%20-%20Copy\/index.php\/users\/edit\/11",
+        "time": "2025-12-30T05:02:04+00:00",
+        "method": "GET",
+        "uri": "http:\/\/localhost\/cccc%20-%20Copy\/index.php\/users\/edit\/1",
         "headers": {
-            "Content-Type": "application\/x-www-form-urlencoded",
             "Host": "localhost",
             "Connection": "keep-alive",
-            "Cache-Control": "max-age=0",
             "Sec-Ch-Ua": "\"Google Chrome\";v=\"143\", \"Chromium\";v=\"143\", \"Not A(Brand\";v=\"24\"",
             "Sec-Ch-Ua-Mobile": "?0",
             "Sec-Ch-Ua-Platform": "\"Windows\"",
-            "Origin": "http:\/\/localhost",
             "Upgrade-Insecure-Requests": "1",
             "User-Agent": "Mozilla\/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit\/537.36 (KHTML, like Gecko) Chrome\/143.0.0.0 Safari\/537.36",
             "Accept": "text\/html,application\/xhtml+xml,application\/xml;q=0.9,image\/avif,image\/webp,image\/apng,*\/*;q=0.8,application\/signed-exchange;v=b3;q=0.7",
@@ -48,132 +45,16 @@
             "Sec-Fetch-Mode": "navigate",
             "Sec-Fetch-User": "?1",
             "Sec-Fetch-Dest": "document",
-            "Referer": "http:\/\/localhost\/cccc%20-%20Copy\/users\/edit\/11",
+            "Referer": "http:\/\/localhost\/cccc%20-%20Copy\/index.php\/users",
             "Accept-Encoding": "gzip, deflate, br, zstd",
             "Accept-Language": "en-US,en;q=0.9",
-            "Cookie": "csrf_cookie_name=e6236d84824c144df861214a1656e5b5; ci_session=28d22e0f29284319cdcd20fa2ecf29d6"
+            "Cookie": "csrf_cookie_name=546b72483c24ee05fcae2730c28f3a36; ci_session=d1c1c5e26c73b1ed4aa45cb150430399"
         },
         "cookies": {
-            "csrf_cookie_name": "e6236d84824c144df861214a1656e5b5",
-            "ci_session": "28d22e0f29284319cdcd20fa2ecf29d6"
+            "csrf_cookie_name": "546b72483c24ee05fcae2730c28f3a36",
+            "ci_session": "d1c1c5e26c73b1ed4aa45cb150430399"
         },
-        "post": {
-            "csrf_test_name": "e6236d84824c144df861214a1656e5b5",
-            "email": "programchair@example.com",
-            "password": "123",
-            "role": "program_chair"
-        },
-        "rawBody": "csrf_test_name=e6236d84824c144df861214a1656e5b5&email=programchair%40example.com&password=123&role=program_chair"
-    },
-    {
-        "time": "2025-12-16T20:32:01+00:00",
-        "stage": "update",
-        "method": "POST",
-        "uri": "http:\/\/localhost\/cccc%20-%20Copy\/index.php\/users\/edit\/11",
-        "headers": {
-            "Content-Type": "application\/x-www-form-urlencoded",
-            "Host": "localhost",
-            "Connection": "keep-alive",
-            "Cache-Control": "max-age=0",
-            "Sec-Ch-Ua": "\"Google Chrome\";v=\"143\", \"Chromium\";v=\"143\", \"Not A(Brand\";v=\"24\"",
-            "Sec-Ch-Ua-Mobile": "?0",
-            "Sec-Ch-Ua-Platform": "\"Windows\"",
-            "Origin": "http:\/\/localhost",
-            "Upgrade-Insecure-Requests": "1",
-            "User-Agent": "Mozilla\/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit\/537.36 (KHTML, like Gecko) Chrome\/143.0.0.0 Safari\/537.36",
-            "Accept": "text\/html,application\/xhtml+xml,application\/xml;q=0.9,image\/avif,image\/webp,image\/apng,*\/*;q=0.8,application\/signed-exchange;v=b3;q=0.7",
-            "Sec-Fetch-Site": "same-origin",
-            "Sec-Fetch-Mode": "navigate",
-            "Sec-Fetch-User": "?1",
-            "Sec-Fetch-Dest": "document",
-            "Referer": "http:\/\/localhost\/cccc%20-%20Copy\/users\/edit\/11",
-            "Accept-Encoding": "gzip, deflate, br, zstd",
-            "Accept-Language": "en-US,en;q=0.9",
-            "Cookie": "csrf_cookie_name=e6236d84824c144df861214a1656e5b5; ci_session=28d22e0f29284319cdcd20fa2ecf29d6"
-        },
-        "cookies": {
-            "csrf_cookie_name": "e6236d84824c144df861214a1656e5b5",
-            "ci_session": "28d22e0f29284319cdcd20fa2ecf29d6"
-        },
-        "post": {
-            "csrf_test_name": "e6236d84824c144df861214a1656e5b5",
-            "email": "programchair@example.com",
-            "password": "123",
-            "role": "program_chair"
-        },
-        "rawBody": "csrf_test_name=e6236d84824c144df861214a1656e5b5&email=programchair%40example.com&password=123&role=program_chair"
-    },
-    {
-        "time": "2025-12-16T20:32:01+00:00",
-        "stage": "post_values",
-        "email": "programchair@example.com",
-        "role": "program_chair",
-        "id": "11"
-    },
-    {
-        "time": "2025-12-16T20:32:02+00:00",
-        "stage": "before_existing_check",
-        "email": "programchair@example.com",
-        "id": "11"
-    },
-    {
-        "time": "2025-12-16T20:32:02+00:00",
-        "stage": "before_update_call",
-        "id": "11",
-        "update": {
-            "email": "programchair@example.com",
-            "role": "program_chair",
-            "password_hash": "$2y$10$hVgIWbhn0GCdefJRn2xBau4MYSJ2L10sqLL2V2vdZI2WcUu8PQ8Te"
-        }
-    },
-    {
-        "time": "2025-12-16T20:32:02+00:00",
-        "stage": "after_update_call",
-        "id": "11",
-        "db_ok": true,
-        "db_error": {
-            "code": 0,
-            "message": ""
-        }
-    },
-    {
-        "time": "2025-12-16T20:32:02+00:00",
-        "stage": "update_result",
-        "id": "11",
-        "update": {
-            "email": "programchair@example.com",
-            "role": "program_chair",
-            "password_hash": "$2y$10$hVgIWbhn0GCdefJRn2xBau4MYSJ2L10sqLL2V2vdZI2WcUu8PQ8Te"
-        },
-        "db_ok": true,
-        "db_error": {
-            "code": 0,
-            "message": ""
-        }
-    },
-    {
-        "time": "2025-12-16T20:32:02+00:00",
-        "stage": "update_result",
-        "id": "11",
-        "update_data": {
-            "email": "programchair@example.com",
-            "role": "program_chair",
-            "password_hash": "$2y$10$hVgIWbhn0GCdefJRn2xBau4MYSJ2L10sqLL2V2vdZI2WcUu8PQ8Te"
-        },
-        "result": true,
-        "model_errors": []
-    }
-][
-    {
-        "time": "2025-12-16T20:32:02+00:00",
-        "stage": "sync_success",
-        "id": "11",
-        "email": "programchair@example.com"
-    }
-][
-    {
-        "time": "2025-12-16T20:32:02+00:00",
-        "stage": "return_success",
-        "id": "11"
+        "post": [],
+        "rawBody": null
     }
 ]

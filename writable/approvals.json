@@ -5,5 +5,19 @@
         "approved_by": "programchair@example.com",
         "approved_by_role": "program_chair",
         "approved_at": "2025-12-08T13:51:04+00:00"
+    },
+    "First Semester|2025-2026": {
+        "semester": "First Semester",
+        "school_year": "2025-2026",
+        "approved_by": "programchair@example.com",
+        "approved_by_role": "program_chair",
+        "approved_at": "2025-12-30T00:33:42+00:00"
+    },
+    "First Semester|2027-2028": {
+        "semester": "First Semester",
+        "school_year": "2027-2028",
+        "approved_by": "programchair@example.com",
+        "approved_by_role": "program_chair",
+        "approved_at": "2025-12-30T05:09:17+00:00"
     }
 }

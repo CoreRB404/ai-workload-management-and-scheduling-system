@@ -70,7 +70,7 @@ class ScheduleModel extends Model
         return $this->select('schedules.*, 
                              teachers.first_name, teachers.last_name,
                              subjects.subject_code, subjects.subject_name,
-                             sections.section_name, sections.level,
+                             sections.section_name, sections.level, sections.program,
                              rooms.room_number')
                     ->join('teachers', 'teachers.id = schedules.teacher_id')
                     ->join('subjects', 'subjects.id = schedules.subject_id')
@@ -88,7 +88,7 @@ class ScheduleModel extends Model
     {
         return $this->select('schedules.*, 
                              subjects.subject_code, subjects.subject_name,
-                             sections.section_name, sections.level,
+                             sections.section_name, sections.level, sections.program,
                              rooms.room_number')
                     ->join('subjects', 'subjects.id = schedules.subject_id')
                     ->join('sections', 'sections.id = schedules.section_id')

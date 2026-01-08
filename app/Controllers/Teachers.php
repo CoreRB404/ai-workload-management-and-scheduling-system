@@ -148,12 +148,48 @@ class Teachers extends BaseController
         $semester = $this->request->getGet('semester') ?? 'First Semester';
         $schoolYear = $this->request->getGet('school_year') ?? default_school_year();
 
+        // Get available school years that have schedules for this teacher
+        $yearsRaw = $scheduleModel->select('school_year')
+                        ->where('teacher_id', $id)
+                        ->distinct()
+                        ->orderBy('school_year', 'DESC')
+                        ->findAll();
+        $availableYears = array_column($yearsRaw, 'school_year');
+
+        // Get available semesters for the selected school year for this teacher
+        $semestersRaw = $scheduleModel->select('semester')
+                        ->where('teacher_id', $id)
+                        ->where('school_year', $schoolYear)
+                        ->distinct()
+                        ->orderBy('semester')
+                        ->findAll();
+        $availableSemesters = array_column($semestersRaw, 'semester');
+
+        // Read Program Chair approvals marker file if present
+        $approvalMarker = null;
+        try {
+            $file = WRITEPATH . 'approvals.json';
+            if (is_file($file)) {
+                $contents = file_get_contents($file);
+                $all = json_decode($contents, true) ?? [];
+                $key = $semester . '|' . $schoolYear;
+                if (isset($all[$key])) {
+                    $approvalMarker = $all[$key];
+                }
+            }
+        } catch (\Throwable $e) {
+            log_message('error', 'Failed to read approvals marker: ' . $e->getMessage());
+        }
+
         $data = [
             'title' => 'Teacher Schedule',
             'teacher' => $teacher,
             'schedules' => $scheduleModel->getTeacherSchedule($id, $semester, $schoolYear),
             'semester' => $semester,
-            'school_year' => $schoolYear
+            'school_year' => $schoolYear,
+            'available_years' => $availableYears,
+            'available_semesters' => $availableSemesters,
+            'approval_marker' => $approvalMarker
         ];
 
         return view('teachers/schedule', $data);

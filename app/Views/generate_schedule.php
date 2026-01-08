@@ -26,6 +26,16 @@
                         </select>
                     </div>
 
+                    <hr>
+                    <div class="mt-3">
+                        <h6>Scan Active Schedules</h6>
+                        <p class="small text-muted">Quickly scan current <strong>ACTIVE</strong> schedules for teacher/room/section conflicts for the selected semester and school year.</p>
+                        <div class="mt-1">
+                            <div class="small text-muted">Live conflict detection runs automatically for the selected semester and school year.</div>
+                        </div>
+                        <div id="conflictsResult" class="mt-3" style="max-height:200px;overflow:auto"></div>
+                        <div id="workloadResult" class="mt-3" style="max-height:200px;overflow:auto"></div>
+                    </div>
                     <div class="mb-3">
                         <label for="school_year" class="form-label">School Year</label>
                         <input type="text" class="form-control" id="school_year" name="school_year" 
@@ -160,6 +170,127 @@
                             trainResult.innerHTML = '<div class="alert alert-danger">Request failed: ' + (err.message || err) + '</div>';
                         });
                     });
+
+                    // Live scan conflicts: runs on page load and when semester/year changes (debounced)
+                    var conflictsResult = document.getElementById('conflictsResult');
+                    function renderConflictsResult(json, sem, year) {
+                        if (!json || !json.success) {
+                            conflictsResult.innerHTML = '<div class="alert alert-danger">Failed to scan conflicts.</div>';
+                            return;
+                        }
+                        var conflicts = json.conflicts || [];
+                        if (conflicts.length === 0) {
+                            conflictsResult.innerHTML = '<div class="alert alert-success">No conflicts found among active schedules for ' + sem + ' ' + year + '.</div>';
+                            // Still render workload summary even when there are no conflicts
+                            if (json && json.workload) {
+                                renderWorkloadResult(json.workload, json.workload_summary || {}, sem, year);
+                            }
+                            return;
+                        }
+                        var html = '<div class="list-group">';
+                        conflicts.forEach(function(c){
+                            var title = '';
+                            if (c.type === 'teacher') title = 'Teacher conflict: ' + (c.teacher_name || c.teacher_id);
+                            else if (c.type === 'room') title = 'Room conflict: ' + (c.room_name || c.room_id);
+                            else if (c.type === 'section') title = 'Section conflict: ' + (c.section_name || c.section_id);
+
+                            html += '<div class="list-group-item">';
+                            html += '<div><strong>' + title + '</strong></div>';
+                            html += '<div class="small text-muted">' + (c.day || '') + ' • ' + (c.time || '') + '</div>';
+                            html += '<div class="mt-1 small">Schedules: ' + (c.schedules ? c.schedules.join(', ') : '') + '</div>';
+                            html += '</div>';
+                        });
+                        html += '</div>';
+                        conflictsResult.innerHTML = html;
+                        // Also render workload if provided
+                        if (json && json.workload) {
+                            renderWorkloadResult(json.workload, json.workload_summary || {}, sem, year);
+                        }
+                    }
+
+                    function renderWorkloadResult(list, summary, sem, year) {
+                        var el = document.getElementById('workloadResult');
+                        if (!el) return;
+                        if (!list || list.length === 0) {
+                            el.innerHTML = '<div class="alert alert-info">No workload data available.</div>';
+                            return;
+                        }
+
+                        // Simple per-teacher list: only schedule count
+                        var html = '<div class="list-group mt-2">';
+                        list.forEach(function(w){
+                            html += '<div class="list-group-item">';
+                            html += '<div><strong>' + (w.teacher_name || w.teacher_id) + '</strong></div>';
+                            html += '<div class="small text-muted">Schedules: ' + (w.schedules ? w.schedules.length : 0) + '</div>';
+                            html += '</div>';
+                        });
+                        html += '</div>';
+
+                        // Overall summary: show average assigned and a fairness label
+                        var overloaded = summary.overloaded || 0;
+                        var underloaded = summary.underloaded || 0;
+                        var avgAssigned = summary.avg_sessions || summary.avg_assigned || null;
+                        var totalTeachers = summary.total_teachers || list.length || (overloaded + underloaded) || 0;
+
+                        // Determine fairness label
+                        var fairnessLabel = 'Fair';
+                        if (overloaded === 0 && underloaded === 0) {
+                            fairnessLabel = 'Very fair';
+                        } else {
+                            var diff = Math.abs(overloaded - underloaded);
+                            var denom = totalTeachers || (overloaded + underloaded) || 1;
+                            var ratio = diff / denom;
+                            if (ratio <= 0.10) fairnessLabel = 'Very fair';
+                            else if (ratio <= 0.30) fairnessLabel = 'Fair';
+                            else fairnessLabel = 'Poorly fair';
+                        }
+
+                        var avgText = '';
+                        if (avgAssigned !== null && typeof avgAssigned !== 'undefined') {
+                            // round to 2 decimals for display
+                            var avgDisplay = Math.round(avgAssigned * 100) / 100;
+                            avgText = '<div class="small text-muted">Average assigned: ' + avgDisplay + ' sessions</div>';
+                        }
+
+                        var overallHtml = '<div class="alert alert-info mt-3">'
+                            + '<strong>Overall fairness:</strong> ' + fairnessLabel
+                            + (avgText ? '<div class="mt-1">' + avgText + '</div>' : '')
+                            + '</div>';
+
+                        el.innerHTML = html + overallHtml;
+                    }
+
+                    var scanTimeout = null;
+                    function scanConflictsLive() {
+                        var semesterEl = document.getElementById('semester');
+                        var yearEl = document.getElementById('school_year');
+                        var sem = semesterEl ? semesterEl.value : 'First Semester';
+                        var year = yearEl ? yearEl.value : '';
+
+                        // show a subtle loading indicator
+                        conflictsResult.innerHTML = '<div class="text-muted small"><i class="fas fa-spinner fa-spin"></i> Scanning active schedules...</div>';
+
+                        var url = '<?= base_url('schedules/scanConflicts') ?>?semester=' + encodeURIComponent(sem) + '&school_year=' + encodeURIComponent(year);
+                        fetch(url, { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+                            .then(function(resp){ return resp.json(); })
+                            .then(function(json){ renderConflictsResult(json, sem, year); })
+                            .catch(function(err){ conflictsResult.innerHTML = '<div class="alert alert-danger">Scan failed: ' + (err.message || err) + '</div>'; });
+                    }
+
+                    // Debounce helper
+                    function scheduleScan() {
+                        if (scanTimeout) clearTimeout(scanTimeout);
+                        scanTimeout = setTimeout(scanConflictsLive, 350);
+                    }
+
+                    // Run on page load
+                    scheduleScan();
+
+                    // Run when semester or school_year change
+                    var semesterEl = document.getElementById('semester');
+                    var yearEl = document.getElementById('school_year');
+                    if (semesterEl) semesterEl.addEventListener('change', scheduleScan);
+                    if (yearEl) yearEl.addEventListener('input', scheduleScan);
                 })();
                 </script>
             </div>

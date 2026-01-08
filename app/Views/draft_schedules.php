@@ -4,7 +4,7 @@
 <div class="row mb-4">
     <div class="col-md-6">
         <h1><i class="fas fa-file-alt"></i> Draft Schedules</h1>
-        <p class="text-muted"><?= esc($semester) ?> - <?= esc($school_year) ?></p>
+     
     </div>
     <div class="col-md-6 text-end">
         <span class="badge bg-info fs-5">Total Drafts: <?= $total_drafts ?></span>
@@ -103,7 +103,7 @@
     <div class="card">
         <div class="card-body text-center py-5">
             <i class="fas fa-inbox fa-3x text-muted mb-3"></i>
-            <p class="text-muted">No draft schedules found for <?= esc($semester) ?> - <?= esc($school_year) ?>.</p>
+            <p class="text-muted">No draft schedules</p>
             <a href="<?= site_url('dashboard/generate') ?>" class="btn btn-primary">
                 <i class="fas fa-robot"></i> Generate AI Schedule
             </a>

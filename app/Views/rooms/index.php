@@ -3,7 +3,7 @@
 <?= $this->section('content') ?>
 <div class="row mb-4">
     <div class="col">
-        <h1><i class="fas fa-door-open"></i> Rooms</h1>
+        <h1><i class="fas fa-door-open"></i> Rooms <span class="badge bg-primary ms-2"><?= isset($rooms) ? count($rooms) : 0 ?></span></h1>
         <p class="text-muted">Manage room information</p>
     </div>
     <div class="col-auto">

@@ -112,6 +112,10 @@
                         </a>
                         <?php endif; ?>
 
+                        <a class="nav-link <?= uri_string() == 'chatbot' ? 'active' : '' ?>" href="<?= base_url('chatbot') ?>">
+                            <i class="fas fa-robot"></i> AI Assistant
+                        </a>
+
                         <?php if ($role === 'admin'): ?>
                             <a class="nav-link <?= uri_string() == 'schedules' ? 'active' : '' ?>" href="<?= base_url('schedules') ?>">
                                 <i class="fas fa-calendar-alt"></i> Active Schedules

@@ -18,6 +18,42 @@
 
 <div class="card">
     <div class="card-body">
+        <form method="get" action="<?= base_url('teachers/schedule/' . $teacher['id']) ?>" class="row g-2 mb-3 align-items-end">
+            <div class="col-auto">
+                <label class="form-label small mb-1">School Year</label>
+                <select name="school_year" class="form-select">
+                    <?php if (!empty($available_years)): ?>
+                        <?php foreach ($available_years as $y): ?>
+                            <option value="<?= esc($y) ?>" <?= $y == $school_year ? 'selected' : '' ?>><?= esc($y) ?></option>
+                        <?php endforeach; ?>
+                    <?php else: ?>
+                        <option value="<?= esc($school_year) ?>"><?= esc($school_year) ?></option>
+                    <?php endif; ?>
+                </select>
+            </div>
+            <div class="col-auto">
+                <label class="form-label small mb-1">Semester</label>
+                <select name="semester" class="form-select">
+                    <?php if (!empty($available_semesters)): ?>
+                        <?php foreach ($available_semesters as $sem): ?>
+                            <option value="<?= esc($sem) ?>" <?= $sem == $semester ? 'selected' : '' ?>><?= esc($sem) ?></option>
+                        <?php endforeach; ?>
+                    <?php else: ?>
+                        <option value="<?= esc($semester) ?>"><?= esc($semester) ?></option>
+                    <?php endif; ?>
+                </select>
+            </div>
+            <div class="col-auto">
+                <button type="submit" class="btn btn-primary">Filter</button>
+            </div>
+            <div class="col-auto ms-auto text-end">
+                <?php if (!empty($approval_marker)): ?>
+                    <div class="badge bg-success">Approved by <?= esc($approval_marker['approved_by']) ?> on <?= esc(date('M j, Y g:i A', strtotime($approval_marker['approved_at']))) ?></div>
+                <?php else: ?>
+                    <div class="badge bg-secondary">Not approved by Program Chair</div>
+                <?php endif; ?>
+            </div>
+        </form>
         <?php if (!empty($schedules)): ?>
             <div class="table-responsive">
                 <table class="table table-striped">

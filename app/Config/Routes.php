@@ -63,6 +63,8 @@ $routes->get('/schedules/delete/(:num)', 'Schedules::delete/$1');
 $routes->post('/schedules/activate', 'Schedules::activate');
 $routes->post('/schedules/optimize', 'Schedules::optimize');
 $routes->get('/schedules/calendar', 'Schedules::calendar');
+// Scan active schedules for conflicts (teacher/room/section overlaps)
+$routes->get('/schedules/scanConflicts', 'Schedules::scanConflicts');
 // Export schedules as PDF
 $routes->get('/schedules/exportPdf', 'Schedules::exportPdf');
 // Archive active schedules (append to historical CSV and delete)
@@ -89,7 +91,9 @@ $routes->get('/users/delete/(:num)', 'Users::delete/$1');
 $routes->post('/users/seed-teachers', 'Users::seedTeachers');
 // Temporary debug update route (development only) - secured by dev_key in writable/debug_user_edit_key.txt
 
-// Chatbot routes removed
+// Chatbot
+$routes->get('/chatbot', 'Chatbot::index');
+$routes->post('/chatbot/chat', 'Chatbot::chat');
 
 // Dev tools (local only)
 $routes->get('/devtools/dbstatus', 'DevTools::dbStatus');

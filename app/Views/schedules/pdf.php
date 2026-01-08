@@ -102,7 +102,12 @@
                         <td class="nowrap"><?= esc($subjectText) ?></td>
                         <td class="nowrap">
                             <?= esc($s['section_name'] ?? $s['section_id']) ?>
-                            <?php if (!empty($s['level'])): ?><br><span style="color:#666;font-size:9pt"><?= esc($s['level']) ?></span><?php endif; ?>
+                            <?php if (!empty($s['level']) || !empty($s['program'])): ?>
+                                <br>
+                                <span style="color:#666;font-size:9pt">
+                                    <?= esc($s['level'] ?? '') ?><?= (!empty($s['level']) && !empty($s['program'])) ? ' • ' : '' ?><?= esc($s['program'] ?? '') ?>
+                                </span>
+                            <?php endif; ?>
                         </td>
                         <td class="nowrap"><?= esc($s['room_number'] ?? $s['room_id']) ?></td>
                     </tr>

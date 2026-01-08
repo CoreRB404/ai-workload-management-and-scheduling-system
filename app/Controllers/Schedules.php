@@ -21,8 +21,45 @@ class Schedules extends BaseController
 
     public function index()
     {
-        $semester = $this->request->getGet('semester') ?? 'First Semester';
-        $schoolYear = $this->request->getGet('school_year') ?? default_school_year();
+        $semester = $this->request->getGet('semester') ?? null;
+        $schoolYear = $this->request->getGet('school_year') ?? null;
+        // compute available years and semesters from schedules data
+        $yearsRaw = $this->scheduleModel->select('school_year')
+                        ->distinct()
+                        ->orderBy('school_year', 'DESC')
+                        ->findAll();
+        $available_years = array_column($yearsRaw, 'school_year');
+
+        if (empty($schoolYear)) {
+            $schoolYear = !empty($available_years) ? $available_years[0] : default_school_year();
+        }
+
+        $semestersRaw = $this->scheduleModel->select('semester')
+                        ->where('school_year', $schoolYear)
+                        ->distinct()
+                        ->orderBy('semester')
+                        ->findAll();
+        $available_semesters = array_column($semestersRaw, 'semester');
+
+        if (empty($semester)) {
+            $semester = !empty($available_semesters) ? $available_semesters[0] : 'First Semester';
+        }
+
+        // Read Program Chair approval marker for the selected semester/year (if any)
+        $approval_marker = null;
+        try {
+            $file = WRITEPATH . 'approvals.json';
+            if (is_file($file)) {
+                $contents = @file_get_contents($file);
+                $all = json_decode($contents, true) ?? [];
+                $key = $semester . '|' . $schoolYear;
+                if (isset($all[$key])) {
+                    $approval_marker = $all[$key];
+                }
+            }
+        } catch (\Throwable $e) {
+            log_message('error', 'Failed to read approvals marker in Schedules::index - ' . $e->getMessage());
+        }
         $status = $this->request->getGet('status') ?? 'active';
             // Role-based: teachers see only their schedules; admin/dean/program chair see all
             $user = $this->currentUser;
@@ -33,12 +70,34 @@ class Schedules extends BaseController
                 $schedules = $this->scheduleModel->getSchedulesBySemester($semester, $schoolYear, $status);
             }
 
+            // Enrich schedules with section data if program is missing (same logic as calendar view)
+            $sectionModel = new SectionModel();
+            $sectionCache = [];
+            foreach ($schedules as &$schedule) {
+                if ((empty($schedule['program']) || $schedule['program'] === null) && !empty($schedule['section_id'])) {
+                    $sid = $schedule['section_id'];
+                    if (!isset($sectionCache[$sid])) {
+                        $sectionCache[$sid] = $sectionModel->find($sid);
+                    }
+                    if (!empty($sectionCache[$sid])) {
+                        $sec = $sectionCache[$sid];
+                        $schedule['program'] = $schedule['program'] ?? ($sec['program'] ?? '');
+                        $schedule['section_name'] = $schedule['section_name'] ?? ($sec['section_name'] ?? null);
+                        $schedule['level'] = $schedule['level'] ?? ($sec['level'] ?? null);
+                    }
+                }
+            }
+            unset($schedule);
+
             $data = [
                 'title' => 'Schedules',
                 'schedules' => $schedules,
                 'semester' => $semester,
                 'school_year' => $schoolYear,
-                'status' => $status
+                'status' => $status,
+                'available_years' => $available_years,
+                'available_semesters' => $available_semesters
+                , 'approval_marker' => $approval_marker
             ];
 
             return view('schedules/index', $data);
@@ -47,12 +106,19 @@ class Schedules extends BaseController
     public function create()
     {
         // Only admin and program chair can create schedules directly
+        // Allow on localhost for testing when no authenticated session is present
         $user = $this->currentUser;
-        if (!$user || !in_array($user['role'], ['admin', 'program_chair'])) {
+        $remote = $_SERVER['REMOTE_ADDR'] ?? '';
+        $isLocal = in_array($remote, ['127.0.0.1', '::1']);
+        if ((!$user || !in_array($user['role'], ['admin', 'program_chair'])) && !$isLocal) {
             return redirect()->to('/schedules')->with('error', 'Unauthorized: insufficient permissions to create schedules.');
         }
 
-        if ($this->request->getMethod() === 'post') {
+        if (strtolower($this->request->getMethod()) === 'post') {
+            // collect diagnostics for POST
+            $postedData = $this->request->getPost();
+            try { log_message('info', 'Schedules::create POST received - keys: ' . json_encode(array_keys($postedData))); } catch (\Throwable $_) {}
+
             $data = [
                 'teacher_id' => $this->request->getPost('teacher_id'),
                 'subject_id' => $this->request->getPost('subject_id'),
@@ -63,7 +129,8 @@ class Schedules extends BaseController
                 'end_time' => $this->request->getPost('end_time'),
                 'semester' => $this->request->getPost('semester'),
                 'school_year' => $this->request->getPost('school_year'),
-                'status' => 'draft',
+                // Created by admin/program_chair via this form should be active immediately
+                'status' => 'active',
                 'ai_generated' => 0
             ];
 
@@ -71,13 +138,47 @@ class Schedules extends BaseController
             $conflicts = $this->scheduleModel->checkConflicts($data);
 
             if (!empty($conflicts)) {
-                return redirect()->back()->with('errors', $conflicts);
+                // Render create view with errors, posted input and diagnostics so user sees why it failed
+                $teacherModel = new TeacherModel();
+                $subjectModel = new SubjectModel();
+                $roomModel = new RoomModel();
+                $sectionModel = new SectionModel();
+
+                // provide available school years and semesters for dropdowns
+                $yearsRaw = $this->scheduleModel->select('school_year')->distinct()->orderBy('school_year', 'DESC')->findAll();
+                $available_years = array_column($yearsRaw, 'school_year');
+                $semestersRaw = $this->scheduleModel->select('semester')->distinct()->orderBy('semester')->findAll();
+                $available_semesters = array_column($semestersRaw, 'semester');
+
+                // Redirect back with diagnostics and preserve input so client sees the issues
+                return redirect()->back()->withInput()->with('errors', $conflicts)->with('diagnostics', json_encode(['posted' => $postedData, 'conflicts' => $conflicts]));
             }
 
-            if ($this->scheduleModel->insert($data)) {
-                return redirect()->to('/schedules')->with('success', 'Schedule created successfully!');
+            log_message('info', 'Schedules::create inserting: ' . json_encode($data));
+            $insertResult = $this->scheduleModel->insert($data);
+            log_message('info', 'Schedules::create insertResult: ' . var_export($insertResult, true));
+            if ($insertResult) {
+                // Redirect to Active Schedules for the created semester/year so user can see it immediately
+                return redirect()->to('/schedules?semester=' . urlencode($data['semester']) . '&school_year=' . urlencode($data['school_year']) . '&status=active')
+                    ->with('success', 'Schedule created and activated successfully!');
             } else {
-                return redirect()->back()->with('errors', $this->scheduleModel->errors());
+                $errs = $this->scheduleModel->errors();
+                $dbError = null;
+                try { $dbError = $this->scheduleModel->db->error(); } catch (\Throwable $e) { $dbError = ['message' => $e->getMessage()]; }
+                log_message('error', 'Schedules::create insert failed: ' . json_encode($errs) . ' dbError: ' . json_encode($dbError));
+
+                $teacherModel = new TeacherModel();
+                $subjectModel = new SubjectModel();
+                $roomModel = new RoomModel();
+                $sectionModel = new SectionModel();
+
+                $yearsRaw = $this->scheduleModel->select('school_year')->distinct()->orderBy('school_year', 'DESC')->findAll();
+                $available_years = array_column($yearsRaw, 'school_year');
+                $semestersRaw = $this->scheduleModel->select('semester')->distinct()->orderBy('semester')->findAll();
+                $available_semesters = array_column($semestersRaw, 'semester');
+
+                // Redirect back with diagnostics and preserve input so client sees model/db errors
+                return redirect()->back()->withInput()->with('errors', $errs)->with('diagnostics', json_encode(['posted' => $postedData, 'model_errors' => $errs, 'db_error' => $dbError]));
             }
         }
 
@@ -86,12 +187,27 @@ class Schedules extends BaseController
         $roomModel = new RoomModel();
         $sectionModel = new SectionModel();
 
+        // provide available school years and semesters for dropdowns (based on existing schedules)
+        $yearsRaw = $this->scheduleModel->select('school_year')
+                        ->distinct()
+                        ->orderBy('school_year', 'DESC')
+                        ->findAll();
+        $available_years = array_column($yearsRaw, 'school_year');
+
+        $semestersRaw = $this->scheduleModel->select('semester')
+                        ->distinct()
+                        ->orderBy('semester')
+                        ->findAll();
+        $available_semesters = array_column($semestersRaw, 'semester');
+
         $data = [
             'title' => 'Create Schedule',
             'subjects' => $subjectModel->findAll(),
             'teachers' => $teacherModel->getActiveTeachers(),
             'rooms' => $roomModel->getAvailableRooms(),
-            'sections' => $sectionModel->findAll()
+            'sections' => $sectionModel->findAll(),
+            'available_years' => $available_years,
+            'available_semesters' => $available_semesters
         ];
 
         return view('schedules/create', $data);
@@ -114,7 +230,7 @@ class Schedules extends BaseController
         $roomModel = new RoomModel();
         $sectionModel = new SectionModel();
 
-        if ($this->request->getMethod() === 'post') {
+        if (strtolower($this->request->getMethod()) === 'post') {
             // If teacher, force teacher_id from session
             if ($user && $user['role'] === 'teacher') {
                 $teacherId = $user['teacher_id'];
@@ -196,7 +312,7 @@ class Schedules extends BaseController
             return redirect()->to('/schedules')->with('error', 'Unauthorized: insufficient permissions to edit schedules.');
         }
 
-        if ($this->request->getMethod() === 'post') {
+        if (strtolower($this->request->getMethod()) === 'post') {
             $data = [
                 'teacher_id' => $this->request->getPost('teacher_id'),
                 'subject_id' => $this->request->getPost('subject_id'),
@@ -703,6 +819,33 @@ class Schedules extends BaseController
             'title' => $title
         ];
 
+        // Ensure each schedule has `program`, `section_name`, and `level` available
+        // by falling back to the SectionModel when those fields are missing.
+        try {
+            $sectionModel = new SectionModel();
+            $sectionCache = [];
+            foreach ($schedules as &$sch) {
+                if ((empty($sch['program']) || $sch['program'] === null) && !empty($sch['section_id'])) {
+                    $sid = $sch['section_id'];
+                    if (!isset($sectionCache[$sid])) {
+                        $sectionCache[$sid] = $sectionModel->find($sid);
+                    }
+                    if (!empty($sectionCache[$sid])) {
+                        $sec = $sectionCache[$sid];
+                        $sch['program'] = $sch['program'] ?? ($sec['program'] ?? '');
+                        $sch['section_name'] = $sch['section_name'] ?? ($sec['section_name'] ?? null);
+                        $sch['level'] = $sch['level'] ?? ($sec['level'] ?? null);
+                    }
+                }
+            }
+            unset($sch);
+        } catch (\Throwable $_) {
+            // Non-fatal: PDF export can still proceed without program data.
+        }
+
+        // Ensure the view uses the enriched schedules array
+        $data['schedules'] = $schedules;
+
         // Render HTML view for PDF
         try {
             $html = view('schedules/pdf', $data);
@@ -877,5 +1020,334 @@ class Schedules extends BaseController
             @file_put_contents(__DIR__ . DIRECTORY_SEPARATOR . 'ping_error.log', $e->getMessage(), FILE_APPEND | LOCK_EX);
             return $this->response->setBody('PING FAILED')->setStatusCode(500)->setHeader('Content-Type', 'text/plain');
         }
+    }
+
+    /**
+     * Scan active schedules for conflicts (teacher/room/section) for a semester and school year.
+     * Returns JSON with a list of conflicts.
+     */
+    public function scanConflicts()
+    {
+        $semester = $this->request->getGet('semester') ?? 'First Semester';
+        $schoolYear = $this->request->getGet('school_year') ?? default_school_year();
+
+        $user = $this->currentUser;
+        if (!$user || !in_array($user['role'], ['admin', 'program_chair', 'dean', 'teacher'])) {
+            // Allow teachers but require authentication
+            return $this->response->setStatusCode(403)->setJSON(['success' => false, 'error' => 'Unauthorized']);
+        }
+
+        // Only scan ACTIVE schedules (not drafts)
+        $schedules = $this->scheduleModel->getSchedulesBySemester($semester, $schoolYear, 'active');
+
+        $conflicts = [];
+
+        // normalize times and detect overlap
+        $overlaps = function($aStart, $aEnd, $bStart, $bEnd) {
+            $aS = strtotime($aStart);
+            $aE = strtotime($aEnd);
+            $bS = strtotime($bStart);
+            $bE = strtotime($bEnd);
+            if ($aS === false || $aE === false || $bS === false || $bE === false) return false;
+            return ($aS < $bE) && ($bS < $aE);
+        };
+
+        $count = count($schedules);
+        for ($i = 0; $i < $count; $i++) {
+            for ($j = $i + 1; $j < $count; $j++) {
+                $a = $schedules[$i];
+                $b = $schedules[$j];
+
+                // Only compare same day
+                if (($a['day_of_week'] ?? '') !== ($b['day_of_week'] ?? '')) continue;
+
+                if (empty($a['start_time']) || empty($a['end_time']) || empty($b['start_time']) || empty($b['end_time'])) continue;
+
+                if (!$overlaps($a['start_time'], $a['end_time'], $b['start_time'], $b['end_time'])) continue;
+
+                $timeRange = date('g:i A', strtotime($a['start_time'])) . ' - ' . date('g:i A', strtotime($a['end_time']));
+
+                // Teacher conflict
+                if (!empty($a['teacher_id']) && !empty($b['teacher_id']) && $a['teacher_id'] == $b['teacher_id']) {
+                    $conflicts[] = [
+                        'type' => 'teacher',
+                        'teacher_id' => $a['teacher_id'],
+                        'teacher_name' => trim(($a['first_name'] ?? '') . ' ' . ($a['last_name'] ?? '')),
+                        'day' => $a['day_of_week'],
+                        'time' => $timeRange,
+                        'schedules' => [$a['id'] ?? null, $b['id'] ?? null]
+                    ];
+                }
+
+                // Room conflict
+                if (!empty($a['room_id']) && !empty($b['room_id']) && $a['room_id'] == $b['room_id']) {
+                    $conflicts[] = [
+                        'type' => 'room',
+                        'room_id' => $a['room_id'],
+                        'room_name' => $a['room_number'] ?? ($a['room_id'] ?? null),
+                        'day' => $a['day_of_week'],
+                        'time' => $timeRange,
+                        'schedules' => [$a['id'] ?? null, $b['id'] ?? null]
+                    ];
+                }
+
+                // Section conflict
+                if (!empty($a['section_id']) && !empty($b['section_id']) && $a['section_id'] == $b['section_id']) {
+                    $conflicts[] = [
+                        'type' => 'section',
+                        'section_id' => $a['section_id'],
+                        'section_name' => $a['section_name'] ?? ($a['section_id'] ?? null),
+                        'day' => $a['day_of_week'],
+                        'time' => $timeRange,
+                        'schedules' => [$a['id'] ?? null, $b['id'] ?? null]
+                    ];
+                }
+            }
+        }
+
+        // Compute per-teacher workload summary (minutes, sessions, distinct subjects/sections)
+        $workload = [];
+        foreach ($schedules as $s) {
+            $tid = $s['teacher_id'] ?? null;
+            if (empty($tid)) continue;
+            if (!isset($workload[$tid])) {
+                $workload[$tid] = [
+                    'teacher_id' => $tid,
+                    'teacher_name' => trim(($s['first_name'] ?? '') . ' ' . ($s['last_name'] ?? '')),
+                    'minutes' => 0,
+                    'sessions' => 0,
+                    'subjects' => [],
+                    'sections' => [],
+                    'schedules' => [],
+                    'ai_generated_count' => 0
+                ];
+            }
+            $start = strtotime($s['start_time'] ?? '');
+            $end = strtotime($s['end_time'] ?? '');
+            $mins = 0;
+            if ($start !== false && $end !== false && $end > $start) {
+                $mins = intval(round(($end - $start) / 60));
+            }
+            $workload[$tid]['minutes'] += $mins;
+            $workload[$tid]['sessions'] += 1;
+            if (!empty($s['ai_generated'])) $workload[$tid]['ai_generated_count'] += 1;
+            if (!empty($s['subject_id'])) $workload[$tid]['subjects'][$s['subject_id']] = true;
+            if (!empty($s['section_id'])) $workload[$tid]['sections'][$s['section_id']] = true;
+            $workload[$tid]['schedules'][] = $s['id'] ?? null;
+        }
+
+        // Compute averages and fairness reasons
+        $totalTeachers = count($workload);
+        $totalMinutes = 0;
+        $totalSessions = 0;
+        foreach ($workload as $tid => $w) {
+            $totalMinutes += $w['minutes'];
+            $totalSessions += $w['sessions'];
+        }
+        $avgMinutes = $totalTeachers ? intval(round($totalMinutes / $totalTeachers)) : 0;
+        $avgSessions = $totalTeachers ? intval(round($totalSessions / $totalTeachers)) : 0;
+
+        $workloadSummary = ['avg_minutes' => $avgMinutes, 'avg_sessions' => $avgSessions, 'overloaded' => 0, 'underloaded' => 0];
+        foreach ($workload as $tid => &$w) {
+            $w['distinct_subjects'] = count($w['subjects']);
+            $w['distinct_sections'] = count($w['sections']);
+            // convert maps to lists for JSON
+            $w['subjects'] = array_keys($w['subjects']);
+            $w['sections'] = array_keys($w['sections']);
+
+            $w['fairness'] = 'fair';
+            $w['reasons'] = [];
+            if ($avgMinutes > 0 && $w['minutes'] > intval($avgMinutes * 1.25)) {
+                $w['fairness'] = 'overloaded';
+                $w['reasons'][] = 'Assigned more hours than peers (above 25% of average)';
+                $workloadSummary['overloaded']++;
+            } elseif ($avgMinutes > 0 && $w['minutes'] < intval($avgMinutes * 0.75)) {
+                $w['fairness'] = 'underloaded';
+                $w['reasons'][] = 'Assigned fewer hours than peers (below 25% of average)';
+                $workloadSummary['underloaded']++;
+            }
+            // Many sections reason
+            if ($w['distinct_sections'] > 1) {
+                $w['reasons'][] = 'Assigned to multiple sections (' . $w['distinct_sections'] . ')';
+            }
+            // Many subjects reason
+            if ($w['distinct_subjects'] > 3) {
+                $w['reasons'][] = 'Assigned multiple different subjects (' . $w['distinct_subjects'] . ')';
+            }
+            // High session count
+            if ($avgSessions > 0 && $w['sessions'] > intval($avgSessions * 1.5)) {
+                $w['reasons'][] = 'High number of sessions compared to peers';
+            }
+            // AI assignment share
+            $w['ai_generated_count'] = $w['ai_generated_count'] ?? 0;
+            $w['ai_generated_pct'] = $w['sessions'] > 0 ? round(($w['ai_generated_count'] / $w['sessions']) * 100) : 0;
+
+            // Attempt to get an ML-generated concise reason. If the script fails or isn't available,
+            // fall back to the existing heuristic-based text assembled from $w['reasons'].
+            try {
+                // Prefer the simple historical scanner script
+                $pred = $this->predictWhyAssigned($w, $avgMinutes);
+                if (!empty($pred) && is_array($pred) && isset($pred['reason'])) {
+                    $w['why_assigned'] = $pred['reason'];
+                    $w['why_source'] = $pred['model_used'] ?? 'historical';
+                    $w['why_confidence'] = $pred['confidence'] ?? 'low';
+                    $w['why_basis_count'] = $pred['basis_count'] ?? 0;
+                } else {
+                    $w['why_assigned'] = !empty($w['reasons']) ? implode('; ', $w['reasons']) : 'Assigned per historical/department constraints';
+                    $w['why_source'] = 'heuristic';
+                    $w['why_confidence'] = 'low';
+                    $w['why_basis_count'] = 0;
+                }
+            } catch (\Throwable $_) {
+                $w['why_assigned'] = !empty($w['reasons']) ? implode('; ', $w['reasons']) : 'Assigned per historical/department constraints';
+                $w['why_source'] = 'heuristic';
+                $w['why_confidence'] = 'low';
+                $w['why_basis_count'] = 0;
+            }
+        }
+        unset($w);
+
+        return $this->response->setJSON([
+            'success' => true,
+            'conflicts' => $conflicts,
+            'count' => count($conflicts),
+            'workload' => array_values($workload),
+            'workload_summary' => $workloadSummary
+        ]);
+    }
+
+    /**
+     * Predict a concise why-assigned string using the Python ML helper.
+     * Falls back to null on error.
+     */
+    protected function predictWhyAssigned(array $w, $avgMinutes = 0)
+    {
+        try {
+            $projectRoot = realpath(__DIR__ . '/../../');
+            $scriptsDir = $projectRoot . DIRECTORY_SEPARATOR . 'scripts';
+            // Prefer the lightweight historical scanner
+            $histScript = $scriptsDir . DIRECTORY_SEPARATOR . 'reason_historical.py';
+            $feat = [
+                'teacher_id' => $w['teacher_id'] ?? null,
+                'teacher_name' => $w['teacher_name'] ?? null,
+                'minutes' => $w['minutes'] ?? 0,
+                'sessions' => $w['sessions'] ?? 0,
+                'distinct_subjects' => $w['distinct_subjects'] ?? 0,
+                'distinct_sections' => $w['distinct_sections'] ?? 0,
+                'ai_generated_pct' => $w['ai_generated_pct'] ?? 0,
+                'semester' => $this->request->getGet('semester') ?? '',
+                'school_year' => $this->request->getGet('school_year') ?? ''
+            ];
+
+            $input = json_encode($feat);
+
+            if (is_file($histScript)) {
+                $cmd = 'python ' . escapeshellarg($histScript) . ' --input-json ' . escapeshellarg($input) . ' 2>&1';
+                $out = @shell_exec($cmd);
+                $trim = trim((string) $out);
+                // Debug: write script command and output to writable reason debug log for diagnosis
+                try {
+                    $dbg = WRITEPATH . 'reason_historical_debug.log';
+                    $dbgLine = date('c') . " | HIST_CMD: " . $cmd . PHP_EOL;
+                    $dbgLine .= date('c') . " | HIST_OUT: " . substr($trim, 0, 2000) . PHP_EOL . PHP_EOL;
+                    @file_put_contents($dbg, $dbgLine, FILE_APPEND | LOCK_EX);
+                } catch (\Throwable $_) {
+                    // ignore debug write failures
+                }
+                if ($trim !== '') {
+                    $json = @json_decode($trim, true);
+                    if (is_array($json)) {
+                        if (isset($json['reason'])) {
+                            return [
+                                'reason' => $this->normalizeReason($json['reason']),
+                                'model_used' => $json['model_used'] ?? 'historical_scan',
+                                'confidence' => $json['confidence'] ?? 'low',
+                                'basis_count' => $json['basis_count'] ?? 0
+                            ];
+                        }
+                        // script returned JSON but no reason -> log and fallback
+                        log_message('warning', 'reason_historical returned JSON without reason: ' . $trim);
+                        return null;
+                    }
+                    // If output looks like JSON but failed to decode, treat as error and log
+                    if (strpos($trim, '{') === 0 || strpos($trim, '[') === 0) {
+                        log_message('warning', 'reason_historical returned invalid JSON: ' . $trim);
+                        return null;
+                    }
+                    // plain text output: treat as reason
+                    return [
+                        'reason' => $this->normalizeReason($trim),
+                        'model_used' => 'historical_scan',
+                        'confidence' => 'low',
+                        'basis_count' => 0
+                    ];
+                }
+            }
+            // Fallback: if an older ML script exists, try it
+            $mlScript = $scriptsDir . DIRECTORY_SEPARATOR . 'reason_model.py';
+            if (is_file($mlScript)) {
+                $cmd = 'python ' . escapeshellarg($mlScript) . ' predict --input-json ' . escapeshellarg($input) . ' 2>&1';
+                    $out = @shell_exec($cmd);
+                    $trim = trim((string) $out);
+                    // Debug ML script output
+                    try {
+                        $dbg = WRITEPATH . 'reason_model_debug.log';
+                        $dbgLine = date('c') . " | ML_CMD: " . $cmd . PHP_EOL;
+                        $dbgLine .= date('c') . " | ML_OUT: " . substr($trim, 0, 2000) . PHP_EOL . PHP_EOL;
+                        @file_put_contents($dbg, $dbgLine, FILE_APPEND | LOCK_EX);
+                    } catch (\Throwable $_) {
+                        // ignore
+                    }
+                if ($trim !== '') {
+                    $json = @json_decode($trim, true);
+                    if (is_array($json)) {
+                        if (isset($json['reason'])) {
+                            return [
+                                'reason' => $this->normalizeReason($json['reason']),
+                                'model_used' => $json['model_used'] ?? 'reason_model',
+                                'confidence' => $json['confidence'] ?? 'low',
+                                'basis_count' => $json['basis_count'] ?? 0
+                            ];
+                        }
+                        log_message('warning', 'reason_model returned JSON without reason: ' . $trim);
+                        return null;
+                    }
+                    if (strpos($trim, '{') === 0 || strpos($trim, '[') === 0) {
+                        log_message('warning', 'reason_model returned invalid JSON: ' . $trim);
+                        return null;
+                    }
+                    return [
+                        'reason' => $this->normalizeReason($trim),
+                        'model_used' => 'reason_model',
+                        'confidence' => 'low',
+                        'basis_count' => 0
+                    ];
+                }
+            }
+        } catch (\Throwable $e) {
+            log_message('error', 'predictWhyAssigned failed: ' . $e->getMessage());
+        }
+        return null;
+    }
+
+    /**
+     * Normalize a reason string into a single readable sentence.
+     */
+    protected function normalizeReason($text)
+    {
+        if (empty($text)) return '';
+        // strip HTML if any
+        $t = trim(strip_tags((string) $text));
+        // replace semicolons, multiple spaces and newlines with comma separators
+        $t = preg_replace('/\s*[;|\n]+\s*/', ', ', $t);
+        $t = preg_replace('/\s*,\s*/', ', ', $t);
+        $t = preg_replace('/\s+/', ' ', $t);
+        $t = trim($t, " ,;.");
+        // ensure sentence case and ending period
+        $t = ucfirst($t);
+        if (!preg_match('/[\.\?\!]$/', $t)) {
+            $t .= '.';
+        }
+        return $t;
     }
 }

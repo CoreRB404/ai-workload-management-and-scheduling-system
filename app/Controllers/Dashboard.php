@@ -105,13 +105,55 @@ class Dashboard extends BaseController
                     ]);
 
                 default:
+                    // Allow filtering active schedules by semester/school_year via GET
+                    $semester = $this->request->getGet('semester') ?? null;
+                    $schoolYear = $this->request->getGet('school_year') ?? null;
+
+                    // Fetch available school years that have schedules
+                    $yearsRaw = $this->scheduleModel->select('school_year')
+                                        ->distinct()
+                                        ->orderBy('school_year', 'DESC')
+                                        ->findAll();
+                    $available_years = array_column($yearsRaw, 'school_year');
+
+                    // If no school year selected, pick the first available or default
+                    if (empty($schoolYear)) {
+                        $schoolYear = !empty($available_years) ? $available_years[0] : default_school_year();
+                    }
+
+                    // Fetch semesters available for the selected school year
+                    $semestersRaw = $this->scheduleModel->select('semester')
+                                        ->where('school_year', $schoolYear)
+                                        ->distinct()
+                                        ->orderBy('semester')
+                                        ->findAll();
+                    $available_semesters = array_column($semestersRaw, 'semester');
+
+                    // If no semester selected, choose first available or default
+                    if (empty($semester)) {
+                        $semester = !empty($available_semesters) ? $available_semesters[0] : 'First Semester';
+                    }
+
+                    // Count active schedules optionally filtered
+                    $activeCountFn = function() use ($semester, $schoolYear) {
+                        return $this->scheduleModel
+                            ->where('status', 'active')
+                            ->where('semester', $semester)
+                            ->where('school_year', $schoolYear)
+                            ->countAllResults();
+                    };
+
                     $data = [
                         'title' => 'AI Schedule Management Dashboard',
                         'total_teachers' => $this->safeCount(function() { return $this->teacherModel->where('status', 'active')->countAllResults(); }),
                         'total_subjects' => $this->safeCount(function() { return $this->subjectModel->countAllResults(); }),
                         'total_rooms' => $this->safeCount(function() { return $this->roomModel->where('status', 'available')->countAllResults(); }),
                         'total_sections' => $this->safeCount(function() { return $this->sectionModel->countAllResults(); }),
-                        'active_schedules' => $this->safeCount(function() { return $this->scheduleModel->where('status', 'active')->countAllResults(); }),
+                        'available_years' => $available_years,
+                        'available_semesters' => $available_semesters,
+                        'selected_semester' => $semester,
+                        'selected_school_year' => $schoolYear,
+                        'active_schedules' => $this->safeCount($activeCountFn),
                         'ai_generated_schedules' => $this->safeCount(function() { return $this->scheduleModel->where('ai_generated', 1)->countAllResults(); })
                     ];
 

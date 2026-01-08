@@ -3,7 +3,7 @@
 <?= $this->section('content') ?>
 <div class="d-flex justify-content-between align-items-center mb-4">
     <div>
-        <h1>Users</h1>
+        <h1>Users <span class="badge bg-primary ms-2"><?= isset($users) ? count($users) : 0 ?></span></h1>
         <div class="mt-2">
             <a href="<?= base_url('users') ?>" class="btn btn-sm btn-outline-secondary <?= empty($roleFilter) ? 'active' : '' ?>">All</a>
             <a href="<?= base_url('users') ?>?role=admin" class="btn btn-sm btn-outline-secondary <?= $roleFilter === 'admin' ? 'active' : '' ?>">Admin</a>
